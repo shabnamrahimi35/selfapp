@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -15,12 +16,25 @@ import {
   View,
 } from "react-native";
 
+import { getToken, saveLogin } from "../auth";
 import { API_URL } from "../config";
 
 export default function LoginScreen() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const router = useRouter();
+  const [checking, setChecking] = useState(true);
+
+  useEffect(() => {
+    getToken().then((token) => {
+      if (token) {
+        router.replace("/home");
+      } else {
+        setChecking(false);
+      }
+    });
+  }, []);
 
   const handleLogin = async () => {
     if (!username || !password) {
@@ -36,8 +50,8 @@ export default function LoginScreen() {
       });
       const data = await res.json();
       if (res.ok) {
-        Alert.alert("ورود موفق", `خوش آمدی ${data.username}`);
-        // data.token را بعداً ذخیره می‌کنیم
+        await saveLogin(data.token, data.username);
+        router.replace("/home");
       } else {
         Alert.alert("خطا", data.error || "ورود ناموفق بود");
       }
@@ -47,6 +61,10 @@ export default function LoginScreen() {
       setLoading(false);
     }
   };
+
+  if (checking) {
+    return <View style={{ flex: 1, backgroundColor: "#10b981" }} />;
+  }
 
   return (
     <ImageBackground
