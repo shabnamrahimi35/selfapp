@@ -7,7 +7,6 @@ import {
   Image,
   ImageBackground,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -72,10 +71,7 @@ export default function LoginScreen() {
       style={styles.bg}
       resizeMode="cover"
     >
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
@@ -145,7 +141,13 @@ export default function LoginScreen() {
             <View style={[styles.pill, { marginTop: "auto" }]}>
               <Text style={styles.pillText}>
                 حساب کاربری ندارید؟{" "}
-                <Text style={styles.link}>ثبت نام کنید</Text>
+                <Text
+                  style={styles.link}
+                  onPress={() => router.push("/register")}
+                >
+                  {" "}
+                  ثبت نام کنید{" "}
+                </Text>
               </Text>
             </View>
           </View>
