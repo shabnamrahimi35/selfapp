@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Image,
   ImageBackground,
   KeyboardAvoidingView,
   ScrollView,
@@ -16,6 +15,7 @@ import {
 } from "react-native";
 
 import { getToken, saveLogin } from "../auth";
+import AuthHeader from "../components/AuthHeader";
 import { API_URL } from "../config";
 
 export default function LoginScreen() {
@@ -76,24 +76,15 @@ export default function LoginScreen() {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.headerWrap}>
-            <View style={styles.halo} />
-            <View style={styles.header}>
-              <View style={styles.logoCircle}>
-                <Image
-                  source={require("../../assets/images/logo.png")}
-                  style={styles.logo}
-                  resizeMode="contain"
-                />
-              </View>
-              <Text style={styles.title}>رزرو اتوماتیک غذای سلف</Text>
-              <Text style={styles.title}>به اپلیکیشن ما خوش آمدید</Text>
-            </View>
-          </View>
+          <AuthHeader
+            title="رزرو اتوماتیک غذای سلف"
+            subtitle="به اپلیکیشن ما خوش آمدید"
+            curve={44}
+          />
 
           <View style={styles.form}>
             <View style={styles.inputBox}>
-              <Ionicons name="person-outline" size={24} color="#1f2937" />
+              <Ionicons name="person-outline" size={26} color="#111" />
               <View style={styles.inputContent}>
                 <Text style={styles.label}>نام کاربری</Text>
                 <TextInput
@@ -108,7 +99,7 @@ export default function LoginScreen() {
             </View>
 
             <View style={styles.inputBox}>
-              <Ionicons name="lock-closed-outline" size={24} color="#1f2937" />
+              <Ionicons name="lock-closed-outline" size={26} color="#111" />
               <View style={styles.inputContent}>
                 <Text style={styles.label}>رمز عبور</Text>
                 <TextInput
@@ -132,21 +123,20 @@ export default function LoginScreen() {
               disabled={loading}
             >
               {loading ? (
-                <ActivityIndicator color="#042f2c" />
+                <ActivityIndicator color="#000" />
               ) : (
                 <Text style={styles.buttonText}>ورود</Text>
               )}
             </TouchableOpacity>
 
-            <View style={[styles.pill, { marginTop: "auto" }]}>
+            <View style={[styles.pill, { marginTop: "auto", marginBottom: 0 }]}>
               <Text style={styles.pillText}>
                 حساب کاربری ندارید؟{" "}
                 <Text
                   style={styles.link}
                   onPress={() => router.push("/register")}
                 >
-                  {" "}
-                  ثبت نام کنید{" "}
+                  ثبت نام کنید
                 </Text>
               </Text>
             </View>
@@ -159,59 +149,30 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   bg: { flex: 1 },
-  scroll: { flexGrow: 1 },
-  headerWrap: { marginBottom: 28 },
-  halo: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: "100%",
-    marginBottom: -25,
-    paddingBottom: 25,
-    backgroundColor: "rgba(220,238,253,0.92)",
-    borderBottomLeftRadius: 140,
-    borderBottomRightRadius: 140,
-    transform: [{ translateY: 22 }],
+  scroll: { flexGrow: 1, paddingBottom: 80 },
+  form: {
+    flex: 1,
+    paddingHorizontal: 26,
+    paddingTop: 15,
+    paddingBottom: 30,
   },
-  header: {
-    backgroundColor: "#10b981",
-    paddingTop: 60,
-    paddingBottom: 36,
-    alignItems: "center",
-    borderBottomLeftRadius: 140,
-    borderBottomRightRadius: 140,
-  },
-  logoCircle: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: "#fff",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 14,
-    overflow: "hidden",
-  },
-  logo: { width: "80%", height: "80%" },
-  title: { fontSize: 19, fontWeight: "700", color: "#042f2c", marginBottom: 6 },
-  form: { flex: 1, paddingHorizontal: 24, paddingBottom: 30 },
   inputBox: {
     backgroundColor: "#fff",
-    borderWidth: 1.5,
-    borderColor: "#1f2937",
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: "#000",
+    borderRadius: 16,
+    height: 76,
+    paddingHorizontal: 22,
+    marginBottom: 38,
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 12,
+    gap: 16,
   },
-  inputContent: { flex: 1 },
+  inputContent: { flex: 1, justifyContent: "center" },
   label: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1f2937",
+    fontSize: 16,
+    fontWeight: "500",
+    color: "#111",
     textAlign: "right",
   },
   input: { fontSize: 15, color: "#374151", textAlign: "right", padding: 0 },
@@ -221,17 +182,18 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     paddingVertical: 12,
     paddingHorizontal: 28,
-    marginBottom: 20,
+    marginBottom: 26,
   },
-  pillText: { fontSize: 14, fontWeight: "700", color: "#111827" },
-  link: { color: "#065f46" },
+  pillText: { fontSize: 17, fontWeight: "700", color: "#000" },
+  link: { color: "#047857" },
   button: {
-    height: 52,
+    height: 70,
     backgroundColor: "#10b981",
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 20,
+    marginHorizontal: 4,
+    marginBottom: 26,
   },
-  buttonText: { fontSize: 18, fontWeight: "700", color: "#042f2c" },
+  buttonText: { fontSize: 22, fontWeight: "700", color: "#000" },
 });

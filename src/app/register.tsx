@@ -4,8 +4,8 @@ import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  ImageBackground,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,61 +14,43 @@ import {
   View,
 } from "react-native";
 
+import AuthHeader from "../components/AuthHeader";
 import { API_URL } from "../config";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
+// فیلدها طبق بک‌اند هستند (شماره تلفن در طرح نبود ولی بک‌اند آن را اجباری می‌خواهد).
 const FIELDS: {
   key: string;
-  label: string;
   placeholder: string;
   icon: IconName;
   keyboardType?: "default" | "email-address" | "phone-pad";
   secure?: boolean;
 }[] = [
-  {
-    key: "first_name",
-    label: "نام",
-    placeholder: "نام را وارد کنید",
-    icon: "person-outline",
-  },
-  {
-    key: "last_name",
-    label: "نام خانوادگی",
-    placeholder: "نام خانوادگی را وارد کنید",
-    icon: "person-outline",
-  },
-  {
-    key: "username",
-    label: "نام کاربری",
-    placeholder: "نام کاربری را وارد کنید",
-    icon: "at-outline",
-  },
+  { key: "first_name", placeholder: "نام", icon: "person-outline" },
+  { key: "last_name", placeholder: "نام خانوادگی", icon: "person-outline" },
+  { key: "username", placeholder: "نام کاربری", icon: "person-outline" },
   {
     key: "email",
-    label: "ایمیل",
-    placeholder: "ایمیل را وارد کنید",
+    placeholder: "آدرس ایمیل",
     icon: "mail-outline",
     keyboardType: "email-address",
   },
   {
     key: "phone_number",
-    label: "شماره تلفن",
-    placeholder: "شماره تلفن را وارد کنید",
+    placeholder: "شماره تلفن",
     icon: "call-outline",
     keyboardType: "phone-pad",
   },
   {
     key: "password",
-    label: "رمز عبور",
-    placeholder: "رمز را وارد کنید",
+    placeholder: "رمز عبور",
     icon: "lock-closed-outline",
     secure: true,
   },
   {
     key: "confirm_password",
-    label: "تکرار رمز عبور",
-    placeholder: "رمز را دوباره وارد کنید",
+    placeholder: "تکرار رمز عبور",
     icon: "lock-closed-outline",
     secure: true,
   },
@@ -83,10 +65,9 @@ export default function RegisterScreen() {
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const handleRegister = async () => {
-    // بررسی ساده قبل از فرستادن به سرور
     for (const f of FIELDS) {
       if (!form[f.key]?.trim()) {
-        Alert.alert("خطا", `فیلد «${f.label}» را پر کنید`);
+        Alert.alert("خطا", `فیلد «${f.placeholder}» را پر کنید`);
         return;
       }
     }
@@ -128,29 +109,30 @@ export default function RegisterScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: "#ecfdf5" }}
-      behavior="padding"
+    <ImageBackground
+      source={require("../../assets/images/campus.png")}
+      style={styles.bg}
+      resizeMode="cover"
     >
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.header}>
-          <Text style={styles.title}>ثبت نام</Text>
-          <Text style={styles.subtitle}>اطلاعات خود را وارد کنید</Text>
-        </View>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+        >
+          <AuthHeader
+            title="ایجاد حساب کاربری"
+            subtitle="برای رزرو خودکار غذای سلف ثبت نام کنید"
+            curve={30}
+          />
 
-        <View style={styles.form}>
-          {FIELDS.map((f) => (
-            <View key={f.key} style={styles.inputBox}>
-              <Ionicons name={f.icon} size={24} color="#1f2937" />
-              <View style={styles.inputContent}>
-                <Text style={styles.label}>{f.label}</Text>
+          <View style={styles.form}>
+            {FIELDS.map((f) => (
+              <View key={f.key} style={styles.inputBox}>
+                <Ionicons name={f.icon} size={26} color="#111" />
                 <TextInput
                   style={styles.input}
                   placeholder={f.placeholder}
-                  placeholderTextColor="#6b7280"
+                  placeholderTextColor="#374151"
                   value={form[f.key] ?? ""}
                   onChangeText={(v) => setValue(f.key, v)}
                   autoCapitalize="none"
@@ -158,81 +140,72 @@ export default function RegisterScreen() {
                   secureTextEntry={f.secure}
                 />
               </View>
-            </View>
-          ))}
+            ))}
 
-          <TouchableOpacity
-            style={styles.button}
-            onPress={handleRegister}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator color="#042f2c" />
-            ) : (
-              <Text style={styles.buttonText}>ثبت نام</Text>
-            )}
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.button}
+              onPress={handleRegister}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="#000" />
+              ) : (
+                <Text style={styles.buttonText}>ایجاد حساب</Text>
+              )}
+            </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => router.back()}>
-            <Text style={styles.backText}>
-              حساب کاربری دارید؟ <Text style={styles.link}>وارد شوید</Text>
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+            <TouchableOpacity style={styles.pill} onPress={() => router.back()}>
+              <Text style={styles.pillText}>
+                حساب کاربری دارید؟ <Text style={styles.link}>وارد شوید</Text>
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flexGrow: 1, paddingBottom: 100 },
-  header: {
-    backgroundColor: "#10b981",
-    paddingTop: 60,
-    paddingBottom: 30,
-    alignItems: "center",
-    borderBottomLeftRadius: 80,
-    borderBottomRightRadius: 80,
-    marginBottom: 24,
-  },
-  title: { fontSize: 22, fontWeight: "700", color: "#042f2c", marginBottom: 6 },
-  subtitle: { fontSize: 15, color: "#042f2c" },
-  form: { paddingHorizontal: 24 },
+  bg: { flex: 1 },
+  scroll: { flexGrow: 1, paddingBottom: 80 },
+  form: { paddingHorizontal: 26, paddingTop: 21 },
   inputBox: {
     backgroundColor: "#fff",
-    borderWidth: 1.5,
-    borderColor: "#1f2937",
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#000",
+    borderRadius: 16,
+    height: 57,
+    paddingHorizontal: 22,
+    marginBottom: 14,
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 12,
+    gap: 16,
   },
-  inputContent: { flex: 1 },
-  label: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1f2937",
+  input: {
+    flex: 1,
+    fontSize: 16,
+    color: "#111",
     textAlign: "right",
+    padding: 0,
   },
-  input: { fontSize: 15, color: "#374151", textAlign: "right", padding: 0 },
   button: {
-    height: 52,
+    height: 56,
     backgroundColor: "#10b981",
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 8,
+    marginTop: 12,
     marginBottom: 20,
   },
-  buttonText: { fontSize: 18, fontWeight: "700", color: "#042f2c" },
-  backText: {
-    textAlign: "center",
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#111827",
+  buttonText: { fontSize: 20, fontWeight: "700", color: "#000" },
+  pill: {
+    alignSelf: "center",
+    backgroundColor: "rgba(255,255,255,0.6)",
+    borderRadius: 30,
+    paddingVertical: 8,
+    paddingHorizontal: 24,
   },
-  link: { color: "#065f46" },
+  pillText: { fontSize: 18, fontWeight: "500", color: "#000" },
+  link: { color: "#047857" },
 });
