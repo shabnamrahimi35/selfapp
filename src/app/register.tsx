@@ -94,7 +94,7 @@ export default function RegisterScreen() {
 
       if (res.ok) {
         Alert.alert("ثبت نام موفق", "حالا می‌توانید وارد شوید", [
-          { text: "باشه", onPress: () => router.replace("/") },
+          { text: "باشه", onPress: () => router.replace("/login") },
         ]);
       } else if (Array.isArray(data.errors) && data.errors.length > 0) {
         Alert.alert("خطا", data.errors.join("\n"));

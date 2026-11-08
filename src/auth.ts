@@ -17,3 +17,11 @@ export async function clearLogin() {
   await SecureStore.deleteItemAsync("token");
   await SecureStore.deleteItemAsync("username");
 }
+
+export async function hasSeenWelcome() {
+  return (await SecureStore.getItemAsync("seenWelcome")) === "1";
+}
+
+export async function setSeenWelcome() {
+  await SecureStore.setItemAsync("seenWelcome", "1");
+}
