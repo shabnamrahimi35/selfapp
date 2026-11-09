@@ -14,7 +14,7 @@ export default function HomeScreen() {
 
   const handleLogout = async () => {
     await clearLogin();
-    router.replace("/");
+    router.replace("/login");
   };
 
   return (
