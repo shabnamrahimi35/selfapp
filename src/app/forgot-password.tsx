@@ -23,7 +23,7 @@ const YELLOW = "#f2cf66";
 const YELLOW_BORDER = "#efd98a";
 
 const DEFAULT_MESSAGE =
-  "اگر ایمیل تان ثبت شده باشد، لینک بازیابی برایتان ارسال شده است.";
+  "اگر این ایمیل ثبت شده باشد، لینک بازیابی برای شما ارسال شده است.";
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
