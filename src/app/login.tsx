@@ -22,28 +22,42 @@ export default function LoginScreen() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+
   const router = useRouter();
 
   const handleLogin = async () => {
-    if (!username || !password) {
+    if (!username.trim() || !password) {
       Alert.alert("خطا", "نام کاربری و رمز عبور را وارد کنید");
       return;
     }
+
     setLoading(true);
+
     try {
-      const res = await fetch(`${API_URL}/accounts/api/login/`, {
+      const res = await fetch(`${API_URL}/api/auth/login/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          username: username.trim(),
+          password: password,
+        }),
       });
+
       const data = await res.json();
+
       if (res.ok) {
-        await saveLogin(data.token, data.username);
+        await saveLogin(data.token, data.user.username);
         router.replace("/home");
       } else {
-        Alert.alert("خطا", data.error || "ورود ناموفق بود");
+        Alert.alert(
+          "خطا",
+          typeof data.detail === "string" ? data.detail : "ورود ناموفق بود",
+        );
       }
-    } catch (e) {
+    } catch (error) {
+      console.error("Login error:", error);
       Alert.alert("خطا", "اتصال به سرور برقرار نشد");
     } finally {
       setLoading(false);
@@ -70,6 +84,7 @@ export default function LoginScreen() {
           <View style={styles.form}>
             <View style={styles.inputBox}>
               <Ionicons name="person-outline" size={26} color="#111" />
+
               <View style={styles.inputContent}>
                 <Text style={styles.label}>نام کاربری</Text>
                 <TextInput
@@ -85,6 +100,7 @@ export default function LoginScreen() {
 
             <View style={styles.inputBox}>
               <Ionicons name="lock-closed-outline" size={26} color="#111" />
+
               <View style={styles.inputContent}>
                 <Text style={styles.label}>رمز عبور</Text>
                 <TextInput
@@ -136,14 +152,22 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  bg: { flex: 1 },
-  scroll: { flexGrow: 1, paddingBottom: 80 },
+  bg: {
+    flex: 1,
+  },
+
+  scroll: {
+    flexGrow: 1,
+    paddingBottom: 80,
+  },
+
   form: {
     flex: 1,
     paddingHorizontal: 26,
     paddingTop: 15,
     paddingBottom: 30,
   },
+
   inputBox: {
     backgroundColor: "#fff",
     borderWidth: 1,
@@ -156,14 +180,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 16,
   },
-  inputContent: { flex: 1, justifyContent: "center" },
+
+  inputContent: {
+    flex: 1,
+    justifyContent: "center",
+  },
+
   label: {
     fontSize: 16,
     fontWeight: "500",
     color: "#111",
     textAlign: "right",
   },
-  input: { fontSize: 15, color: "#374151", textAlign: "right", padding: 0 },
+
+  input: {
+    fontSize: 15,
+    color: "#374151",
+    textAlign: "right",
+    padding: 0,
+  },
+
   pill: {
     alignSelf: "center",
     backgroundColor: "rgba(255,255,255,0.6)",
@@ -172,8 +208,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     marginBottom: 26,
   },
-  pillText: { fontSize: 17, fontWeight: "700", color: "#000" },
-  link: { color: "#047857" },
+
+  pillText: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#000",
+  },
+
+  link: {
+    color: "#047857",
+  },
+
   button: {
     height: 70,
     backgroundColor: "#10b981",
@@ -183,5 +228,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
     marginBottom: 26,
   },
-  buttonText: { fontSize: 22, fontWeight: "700", color: "#000" },
+
+  buttonText: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: "#000",
+  },
 });

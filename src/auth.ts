@@ -25,3 +25,6 @@ export async function hasSeenWelcome() {
 export async function setSeenWelcome() {
   await SecureStore.setItemAsync("seenWelcome", "1");
 }
+export async function resetWelcomeForTest() {
+  await SecureStore.deleteItemAsync("seenWelcome");
+}

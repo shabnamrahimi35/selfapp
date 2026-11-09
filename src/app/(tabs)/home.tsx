@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
-import { clearLogin, getUsername } from "../auth";
+import { clearLogin, getUsername } from "../../auth";
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -20,6 +20,7 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>خوش آمدی {username}</Text>
+
       <Text style={styles.subtitle}>منوی غذا به‌زودی اینجا می‌آید</Text>
 
       <TouchableOpacity style={styles.button} onPress={handleLogout}>
@@ -37,8 +38,22 @@ const styles = StyleSheet.create({
     backgroundColor: "#ecfdf5",
     padding: 24,
   },
-  title: { fontSize: 22, fontWeight: "700", color: "#042f2c", marginBottom: 8 },
-  subtitle: { fontSize: 15, color: "#374151", marginBottom: 32 },
+
+  title: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: "#042f2c",
+    marginBottom: 8,
+    textAlign: "center",
+  },
+
+  subtitle: {
+    fontSize: 15,
+    color: "#374151",
+    marginBottom: 32,
+    textAlign: "center",
+  },
+
   button: {
     height: 48,
     paddingHorizontal: 40,
@@ -47,5 +62,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  buttonText: { fontSize: 16, fontWeight: "700", color: "#042f2c" },
+
+  buttonText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#042f2c",
+  },
 });

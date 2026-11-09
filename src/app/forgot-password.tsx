@@ -18,18 +18,20 @@ import Svg, { Circle, Ellipse } from "react-native-svg";
 import { API_URL } from "../config";
 
 const MINT = "#e8f5ec";
-const ELLIPSE_H = 140; // ارتفاع قسمت دیده‌شده‌ی بیضی پایین صفحه
+const ELLIPSE_H = 140;
 const YELLOW = "#f2cf66";
 const YELLOW_BORDER = "#efd98a";
+
 const DEFAULT_MESSAGE =
-  "اگر این ایمیل ثبت شده باشد، لینک بازیابی برایتان ارسال شده است.";
+  "اگر ایمیل تان ثبت شده باشد، لینک بازیابی برایتان ارسال شده است.";
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
+
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(true);
+  const [sent, setSent] = useState(false);
   const [message, setMessage] = useState(DEFAULT_MESSAGE);
 
   const handleSend = async () => {
@@ -39,15 +41,21 @@ export default function ForgotPasswordScreen() {
     }
 
     setLoading(true);
+
     try {
-      const res = await fetch(`${API_URL}/accounts/api/forgot-password/`, {
+      const res = await fetch(`${API_URL}/api/auth/forgot-password/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim() }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+        }),
       });
 
-      // اگر سرور جواب JSON نداد (مثلاً خطای ۵۰۰ یا ۴۰۴) برنامه نباید خراب شود
+      // جلوگیری از خطا در صورت دریافت پاسخ غیر JSON
       let data: any = {};
+
       try {
         data = await res.json();
       } catch {
@@ -55,10 +63,18 @@ export default function ForgotPasswordScreen() {
       }
 
       if (res.ok) {
-        setMessage(data.message || DEFAULT_MESSAGE);
+        setMessage(data.detail || DEFAULT_MESSAGE);
         setSent(true);
       } else {
-        Alert.alert("خطا", data.error || "ارسال ناموفق بود");
+        const emailError = data.email;
+
+        const errorMessage = Array.isArray(emailError)
+          ? emailError.join("\n")
+          : typeof emailError === "string"
+            ? emailError
+            : data.detail || "ارسال ناموفق بود";
+
+        Alert.alert("خطا", errorMessage);
       }
     } catch (e) {
       Alert.alert("خطا", "اتصال به سرور برقرار نشد");
@@ -69,21 +85,29 @@ export default function ForgotPasswordScreen() {
 
   return (
     <View style={styles.container}>
-      {/* دایره‌ی سبز کم‌رنگ بالا چپ (چسبیده به بالای صفحه) */}
+      {/* دایره سبز کم‌رنگ بالا چپ */}
       <Svg
         width={160}
         height={150}
-        style={{ position: "absolute", top: 0, left: 0 }}
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+        }}
         pointerEvents="none"
       >
         <Circle cx={19} cy={9} r={136} fill={MINT} />
       </Svg>
 
-      {/* بیضی سبز کم‌رنگ پایین (چسبیده به پایین صفحه) */}
+      {/* بیضی سبز کم‌رنگ پایین */}
       <Svg
         width={width}
         height={ELLIPSE_H}
-        style={{ position: "absolute", bottom: 0, left: 0 }}
+        style={{
+          position: "absolute",
+          bottom: 0,
+          left: 0,
+        }}
         pointerEvents="none"
       >
         <Ellipse
@@ -103,7 +127,12 @@ export default function ForgotPasswordScreen() {
           <TouchableOpacity
             style={styles.backArrow}
             onPress={() => router.back()}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{
+              top: 12,
+              bottom: 12,
+              left: 12,
+              right: 12,
+            }}
           >
             <Ionicons name="arrow-forward-outline" size={28} color="#111" />
           </TouchableOpacity>
@@ -119,6 +148,7 @@ export default function ForgotPasswordScreen() {
           <Text style={styles.title}>
             {sent ? "ایمیل ارسال شد" : "بازیابی رمز عبور"}
           </Text>
+
           <Text style={styles.subtitle}>
             {sent
               ? message
@@ -129,7 +159,7 @@ export default function ForgotPasswordScreen() {
             <>
               <View style={styles.noteCard}>
                 <Text style={styles.noteText}>
-                  لینک بازیابی فقط چند دقیقه اعتبار دارد. اگر ایمیلی ندیدید،
+                  لینک بازیابی فقط 10 دقیقه اعتبار دارد. اگر ایمیلی ندیدید،
                   پوشه‌ی هرزنامه (Spam) را هم نگاه کنید. بعد از باز کردن لینک،
                   رمز جدید را در مرورگر وارد می‌کنید و سپس با رمز جدید در اپ
                   وارد می‌شوید.
@@ -146,8 +176,10 @@ export default function ForgotPasswordScreen() {
           ) : (
             <>
               <Text style={styles.label}>آدرس ایمیل</Text>
+
               <View style={styles.inputBox}>
                 <Ionicons name="mail-outline" size={26} color="#111" />
+
                 <TextInput
                   style={styles.input}
                   placeholder="name.lname@...."
@@ -201,14 +233,22 @@ export default function ForgotPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#f9f9f9" },
+  container: {
+    flex: 1,
+    backgroundColor: "#f9f9f9",
+  },
+
   scroll: {
     flexGrow: 1,
     paddingHorizontal: 30,
     paddingTop: 40,
     paddingBottom: 190,
   },
-  backArrow: { alignSelf: "flex-end" },
+
+  backArrow: {
+    alignSelf: "flex-end",
+  },
+
   iconBox: {
     alignSelf: "flex-end",
     width: 100,
@@ -219,6 +259,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 27,
   },
+
   title: {
     marginTop: 43,
     fontSize: 28,
@@ -226,6 +267,7 @@ const styles = StyleSheet.create({
     color: "#1f2937",
     textAlign: "right",
   },
+
   subtitle: {
     marginTop: 11,
     fontSize: 17,
@@ -233,12 +275,14 @@ const styles = StyleSheet.create({
     textAlign: "right",
     lineHeight: 26,
   },
+
   label: {
     marginTop: 100,
     fontSize: 16,
     color: "#111",
     textAlign: "right",
   },
+
   inputBox: {
     marginTop: 17,
     height: 70,
@@ -251,6 +295,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 14,
   },
+
   input: {
     flex: 1,
     fontSize: 16,
@@ -259,6 +304,7 @@ const styles = StyleSheet.create({
     padding: 0,
     marginLeft: 10,
   },
+
   noteCard: {
     marginTop: 40,
     backgroundColor: "#fff",
@@ -267,12 +313,14 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 20,
   },
+
   noteText: {
     fontSize: 15,
     color: "#4b5563",
     textAlign: "right",
     lineHeight: 26,
   },
+
   button: {
     marginTop: 42,
     height: 70,
@@ -281,10 +329,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  buttonText: { fontSize: 22, fontWeight: "700", color: "#000" },
-  backLink: { alignSelf: "center", marginTop: 22, padding: 8 },
-  // نوار پایین صفحه: دقیقاً هم‌اندازه‌ی بیضی است و متن وسطش قرار می‌گیرد.
-  // با زیاد کردن paddingBottom متن بالاتر می‌آید و با کم کردنش پایین‌تر.
+
+  buttonText: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: "#000",
+  },
+
+  pill: {
+    alignSelf: "center",
+    backgroundColor: "rgba(255,255,255,0.6)",
+    borderRadius: 30,
+    paddingVertical: 8,
+    paddingHorizontal: 24,
+  },
+
+  backLink: {
+    alignSelf: "center",
+    marginTop: 22,
+    padding: 8,
+  },
+
   retryWrap: {
     position: "absolute",
     left: 0,
@@ -295,7 +360,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  retryButton: { padding: 8 },
-  retryText: { color: "#047857", fontWeight: "700" },
-  backLinkText: { fontSize: 17, color: "#111" },
+
+  retryButton: {
+    padding: 8,
+  },
+
+  retryText: {
+    color: "#047857",
+    fontWeight: "700",
+  },
+
+  backLinkText: {
+    fontSize: 17,
+    color: "#111",
+  },
 });

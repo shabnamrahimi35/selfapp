@@ -3,16 +3,21 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
-import { setSeenWelcome } from "../auth";
+import { getToken, setSeenWelcome } from "../auth";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-// متن‌ها نمونه‌اند؛ بعداً با متن طراح عوض می‌شوند
-const SLIDES: { icon: IconName; title: string; text: string }[] = [
+const GREEN = "#10B981";
+
+const SLIDES: {
+  icon: IconName;
+  title: string;
+  text: string;
+}[] = [
   {
     icon: "restaurant-outline",
-    title: "به برنامه رزرو اتومات غذای سلف خوش اومذید.",
-    text: "رزرو غذای خود را به ما بسپارید.",
+    title: "به رزرو اتوماتیک سلف خوش آمدید!",
+    text: "رزرو غذای خود را به ما بسپارید",
   },
   {
     icon: "calendar-outline",
@@ -29,56 +34,69 @@ const SLIDES: { icon: IconName; title: string; text: string }[] = [
 export default function WelcomeScreen() {
   const router = useRouter();
   const [page, setPage] = useState(0);
+
   const isLast = page === SLIDES.length - 1;
   const slide = SLIDES[page];
 
   const finish = async () => {
     try {
       await setSeenWelcome();
-    } catch (e) {
-      // اگر ذخیره نشد، فقط دفعه‌ی بعد دوباره ولکام نشان داده می‌شود
+    } catch (error) {
+      console.log("Welcome save error:", error);
     }
-    router.replace("/login");
+
+    const token = await getToken();
+
+    router.replace(token ? "/home" : "/login");
   };
 
   const next = () => {
     if (isLast) {
-      finish();
+      void finish();
     } else {
-      setPage(page + 1);
+      setPage((current) => current + 1);
     }
   };
 
   return (
     <View style={styles.container}>
-      <View style={styles.top}>
+      <View style={styles.content}>
         <View style={styles.iconCircle}>
-          <Ionicons name={slide.icon} size={80} color="#fff" />
+          <Ionicons name={slide.icon} size={100} color="#FFFFFF" />
         </View>
+
         <Text style={styles.title}>{slide.title}</Text>
-        <Text style={styles.text}>{slide.text}</Text>
+
+        <Text style={styles.description}>{slide.text}</Text>
       </View>
 
       <View style={styles.bottom}>
         <View style={styles.dots}>
-          {SLIDES.map((_, i) => (
+          {SLIDES.map((_, index) => (
             <View
-              key={i}
-              style={[styles.dot, i === page && styles.dotActive]}
+              key={index}
+              style={[styles.dot, index === page && styles.activeDot]}
             />
           ))}
         </View>
 
-        <TouchableOpacity style={styles.button} onPress={next}>
+        <TouchableOpacity
+          style={styles.button}
+          onPress={next}
+          activeOpacity={0.85}
+        >
           <Text style={styles.buttonText}>{isLast ? "شروع" : "بعدی"}</Text>
         </TouchableOpacity>
 
         {!isLast ? (
-          <TouchableOpacity onPress={finish}>
-            <Text style={styles.skip}>رد کردن</Text>
+          <TouchableOpacity
+            onPress={() => void finish()}
+            style={styles.skipButton}
+          >
+            <Text style={styles.skipText}>رد کردن</Text>
           </TouchableOpacity>
         ) : (
-          <View style={{ height: 22 }} />
+          <View style={styles.skipPlaceholder} />
         )}
       </View>
     </View>
@@ -88,53 +106,99 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#ecfdf5",
-    paddingHorizontal: 28,
-    paddingTop: 90,
-    paddingBottom: 48,
-    justifyContent: "space-between",
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 26,
+    paddingTop: 35,
+    paddingBottom: 30,
   },
-  top: { alignItems: "center" },
+
+  content: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingBottom: 40,
+  },
+
   iconCircle: {
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-    backgroundColor: "#10b981",
+    width: 205,
+    height: 205,
+    borderRadius: 103,
+    backgroundColor: GREEN,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 40,
+    marginBottom: 65,
   },
+
   title: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: "#042f2c",
+    fontSize: 25,
+    fontWeight: "800",
+    color: "#000000",
     textAlign: "center",
-    marginBottom: 14,
+    lineHeight: 42,
+    marginBottom: 15,
   },
-  text: {
-    fontSize: 16,
-    color: "#374151",
+
+  description: {
+    fontSize: 18,
+    color: "#111111",
     textAlign: "center",
-    lineHeight: 28,
+    lineHeight: 32,
+    paddingHorizontal: 4,
   },
-  bottom: { alignItems: "center" },
-  dots: { flexDirection: "row", gap: 8, marginBottom: 28 },
+
+  bottom: {
+    alignItems: "center",
+  },
+
+  dots: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 32,
+  },
+
   dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: "#a7f3d0",
+    width: 17,
+    height: 17,
+    borderRadius: 9,
+    backgroundColor: "#BDF5E5",
   },
-  dotActive: { width: 28, backgroundColor: "#10b981" },
+
+  activeDot: {
+    width: 52,
+    height: 17,
+    borderRadius: 9,
+    backgroundColor: "#42DDB1",
+  },
+
   button: {
-    alignSelf: "stretch",
-    height: 56,
-    backgroundColor: "#10b981",
-    borderRadius: 14,
+    width: "100%",
+    height: 66,
+    backgroundColor: GREEN,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 18,
   },
-  buttonText: { fontSize: 20, fontWeight: "700", color: "#000" },
-  skip: { fontSize: 16, fontWeight: "600", color: "#047857" },
+
+  buttonText: {
+    fontSize: 24,
+    fontWeight: "800",
+    color: "#000000",
+  },
+
+  skipButton: {
+    marginTop: 25,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+  },
+
+  skipText: {
+    fontSize: 21,
+    fontWeight: "700",
+    color: GREEN,
+  },
+
+  skipPlaceholder: {
+    height: 75,
+  },
 });

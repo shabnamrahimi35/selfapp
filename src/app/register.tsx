@@ -78,7 +78,7 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/accounts/api/register/`, {
+      const res = await fetch(`${API_URL}/api/auth/register/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -99,7 +99,19 @@ export default function RegisterScreen() {
       } else if (Array.isArray(data.errors) && data.errors.length > 0) {
         Alert.alert("خطا", data.errors.join("\n"));
       } else {
-        Alert.alert("خطا", data.error || "ثبت نام ناموفق بود");
+        console.log("Register error:", res.status, data);
+
+        const errorMessage = Object.entries(data)
+          .map(([field, errors]) => {
+            const message = Array.isArray(errors)
+              ? errors.join("\n")
+              : String(errors);
+
+            return `${field}: ${message}`;
+          })
+          .join("\n");
+
+        Alert.alert("خطای ثبت‌نام", errorMessage || `خطای سرور: ${res.status}`);
       }
     } catch (e) {
       Alert.alert("خطا", "اتصال به سرور برقرار نشد");

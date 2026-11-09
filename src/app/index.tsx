@@ -3,11 +3,8 @@ import { useEffect, useRef } from "react";
 import { Animated, Image, StyleSheet, Text, View } from "react-native";
 
 import { getToken, hasSeenWelcome } from "../auth";
+const MIN_SHOW_MS = 2200;
 
-const MIN_SHOW_MS = 2200; // حداقل زمان نمایش اسپلش (میلی‌ثانیه)
-
-// این صفحه اولین صفحه‌ی اپ است: لوگو را نشان می‌دهد و بعد کاربر را به
-// صفحه‌ی درست می‌فرستد (ولکام / ورود / صفحه‌ی اصلی).
 export default function SplashScreen() {
   const router = useRouter();
   const opacity = useRef(new Animated.Value(0)).current;
@@ -33,23 +30,30 @@ export default function SplashScreen() {
     const decide = async () => {
       let seen = false;
       let token: string | null = null;
+
       try {
         [seen, token] = await Promise.all([hasSeenWelcome(), getToken()]);
       } catch (e) {
-        // اگر خواندن اطلاعات گوشی خطا داد، کاربر را به ورود می‌بریم
+        console.log("Navigation error:", e);
       }
 
       const remaining = Math.max(0, MIN_SHOW_MS - (Date.now() - startedAt));
+
       await new Promise((resolve) => setTimeout(resolve, remaining));
+
       if (cancelled) return;
 
-      if (true) {
+      if (!seen) {
         router.replace("/welcome");
+      } else if (token) {
+        router.replace("/home");
       } else {
+        router.replace("/login");
       }
     };
 
     decide();
+
     return () => {
       cancelled = true;
     };
@@ -67,6 +71,7 @@ export default function SplashScreen() {
             resizeMode="contain"
           />
         </View>
+
         <Text style={styles.title}>رزرو اتوماتیک غذای سلف</Text>
       </Animated.View>
     </View>
@@ -80,7 +85,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  center: { alignItems: "center" },
+  center: {
+    alignItems: "center",
+  },
   logoCircle: {
     width: 190,
     height: 190,
@@ -91,6 +98,13 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     marginBottom: 24,
   },
-  logo: { width: "85%", height: "85%" },
-  title: { fontSize: 22, fontWeight: "600", color: "#000" },
+  logo: {
+    width: "85%",
+    height: "85%",
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: "600",
+    color: "#000",
+  },
 });
