@@ -202,9 +202,7 @@ export default function ScheduleScreen() {
       <View style={styles.header}>
         <View style={{ width: 32 }} />
         <Text style={styles.headerTitle}>مدیریت زمان رزرو</Text>
-        <TouchableOpacity onPress={goBack} accessibilityLabel="بازگشت">
-          <Ionicons name="arrow-forward" size={26} color="#172126" />
-        </TouchableOpacity>
+        <View style={{ width: 32 }} />
       </View>
       {loading ? (
         <ActivityIndicator style={{ flex: 1 }} size="large" color={GREEN} />
