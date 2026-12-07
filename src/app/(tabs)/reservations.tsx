@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
@@ -114,20 +114,35 @@ export default function ReservationsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
+  const hasLoaded = useRef(false);
+  const inFlight = useRef(false);
+  const lastToken = useRef<string | null>(null);
+  const [hasSnapshot, setHasSnapshot] = useState(false);
+
   // دریافت رزروهای واقعی از بک‌اند
   const fetchReservations = useCallback(
     async (refresh = false) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
       if (refresh) {
         setRefreshing(true);
-      } else {
+      } else if (!hasLoaded.current) {
         setLoading(true);
       }
 
       setError("");
-      setConnected(null);
 
       try {
         const token = await getToken();
+
+        if (lastToken.current !== token) {
+          lastToken.current = token;
+          hasLoaded.current = false;
+          setHasSnapshot(false);
+          setReservations([]);
+          setConnected(null);
+          setLoading(true);
+        }
 
         if (!token) {
           router.replace("/login");
@@ -144,6 +159,10 @@ export default function ReservationsScreen() {
         });
 
         if (profileResponse.status === 401) {
+          hasLoaded.current = false;
+          setHasSnapshot(false);
+          setReservations([]);
+          setConnected(null);
           await clearLogin();
           router.replace("/login");
           return;
@@ -155,10 +174,11 @@ export default function ReservationsScreen() {
 
         const profile = await profileResponse.json();
 
-        setConnected(profile.connected === true);
-
         if (!profile.connected) {
+          setConnected(false);
           setReservations([]);
+          hasLoaded.current = true;
+          setHasSnapshot(true);
           return;
         }
 
@@ -168,6 +188,10 @@ export default function ReservationsScreen() {
         });
 
         if (response.status === 401) {
+          hasLoaded.current = false;
+          setHasSnapshot(false);
+          setReservations([]);
+          setConnected(null);
           await clearLogin();
           router.replace("/login");
           return;
@@ -183,10 +207,14 @@ export default function ReservationsScreen() {
           throw new Error("اطلاعات رزروها نامعتبر است.");
         }
 
+        setConnected(true);
         setReservations(data);
+        hasLoaded.current = true;
+        setHasSnapshot(true);
       } catch (e) {
         setError(e instanceof Error ? e.message : "ارتباط با سرور برقرار نشد.");
       } finally {
+        inFlight.current = false;
         setLoading(false);
         setRefreshing(false);
       }
@@ -289,6 +317,20 @@ export default function ReservationsScreen() {
           ))}
         </View>
 
+        {error !== "" && hasSnapshot && (
+          <View style={[styles.errorBox, { marginBottom: 16 }]}>
+            <Text style={styles.errorText}>
+              به‌روزرسانی ناموفق بود. اطلاعات قبلی نمایش داده می‌شود.
+            </Text>
+            <TouchableOpacity
+              style={styles.retryButton}
+              onPress={() => fetchReservations()}
+            >
+              <Text style={styles.retryText}>تلاش مجدد</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* حالت دریافت اطلاعات */}
         {loading ? (
           <View style={styles.stateBox}>
@@ -296,7 +338,7 @@ export default function ReservationsScreen() {
 
             <Text style={styles.stateText}>در حال دریافت رزروها...</Text>
           </View>
-        ) : error ? (
+        ) : error && !hasSnapshot ? (
           /* حالت خطا */
           <View style={styles.errorBox}>
             <Ionicons name="alert-circle-outline" size={34} color="#ad1818" />
