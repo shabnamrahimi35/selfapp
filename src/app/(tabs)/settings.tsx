@@ -2,7 +2,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   ScrollView,
   StyleSheet,
@@ -13,126 +12,116 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { clearLogin, getToken, getUsername } from "../../auth";
+
+import UserProfile from "../../components/UserProfile";
 import { API_URL } from "../../config";
 
 export default function SettingsScreen() {
   const router = useRouter();
 
   const [username, setUsername] = useState("");
-  const [isConnected, setIsConnected] = useState<boolean | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [connected, setConnected] = useState<boolean | null>(null);
+
+  const [showProfile, setShowProfile] = useState(false);
 
   // دریافت اطلاعات واقعی کاربر از بک‌اند
+  const loadUser = useCallback(async () => {
+    try {
+      const token = await getToken();
+      const savedUsername = await getUsername();
 
+      setUsername(savedUsername || "");
+      setConnected(null);
+
+      if (!token) {
+        router.replace("/login");
+        return;
+      }
+
+      const response = await fetch(`${API_URL}/api/auth/me/`, {
+        headers: {
+          Authorization: `Token ${token}`,
+        },
+      });
+
+      if (response.status === 401) {
+        await clearLogin();
+        router.replace("/login");
+        return;
+      }
+
+      if (!response.ok) {
+        return;
+      }
+
+      const data = await response.json();
+
+      setUsername(data.username || savedUsername || "");
+
+      setConnected(
+        typeof data.has_self_profile === "boolean"
+          ? data.has_self_profile
+          : null,
+      );
+    } catch (error) {
+      setConnected(null);
+    }
+  }, [router]);
+
+  // دریافت اطلاعات هنگام ورود به تنظیمات
   useFocusEffect(
     useCallback(() => {
-      let active = true;
-
-      const fetchUserData = async () => {
-        setLoading(true);
-        setIsConnected(null);
-        setUsername("");
-
-        try {
-          const token = await getToken();
-          const savedUsername = await getUsername();
-
-          if (!active) return;
-
-          setUsername(savedUsername ?? "");
-
-          if (!token) {
-            router.replace("/login");
-            return;
-          }
-
-          const response = await fetch(`${API_URL}/api/auth/me/`, {
-            method: "GET",
-            headers: {
-              Authorization: `Token ${token}`,
-              Accept: "application/json",
-            },
-          });
-
-          if (response.status === 401) {
-            if (active) {
-              await clearLogin();
-              router.replace("/login");
-            }
-            return;
-          }
-
-          if (!response.ok) {
-            throw new Error("Failed to fetch user data");
-          }
-
-          const data = await response.json();
-
-          if (!active) return;
-
-          // نام کاربری واقعی فرد
-          setUsername(data.username ?? savedUsername ?? "");
-
-          // وضعیت اتصال به سامانه سلف
-          setIsConnected(
-            typeof data.has_self_profile === "boolean"
-              ? data.has_self_profile
-              : null,
-          );
-        } catch (error) {
-          console.error("Settings error:", error);
-
-          if (active) {
-            setIsConnected(null);
-          }
-        } finally {
-          if (active) {
-            setLoading(false);
-          }
-        }
-      };
-
-      fetchUserData();
-
-      return () => {
-        active = false;
-      };
-    }, [router]),
+      loadUser();
+    }, [loadUser]),
   );
 
-  // بخش‌هایی که هنوز تکمیل نشده‌اند
-
-  const comingSoon = () => {
-    Alert.alert("در حال تکمیل", "این بخش به‌زودی فعال می‌شود.");
+  // بخش‌هایی که هنوز پیاده‌سازی نشده‌اند
+  const comingSoon = (title: string) => {
+    Alert.alert(title, "این بخش به‌زودی فعال خواهد شد.");
   };
 
   // خروج از حساب کاربری
-
   const handleLogout = () => {
-    Alert.alert("خروج از حساب", "آیا می‌خواهید از حساب خود خارج شوید؟", [
-      {
-        text: "انصراف",
-        style: "cancel",
-      },
-      {
-        text: "خروج",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await clearLogin();
-            router.replace("/login");
-          } catch {
-            Alert.alert("خطا", "خروج از حساب انجام نشد.");
-          }
+    Alert.alert(
+      "خروج از حساب",
+      "آیا مطمئن هستید که می‌خواهید از حساب خود خارج شوید؟",
+      [
+        {
+          text: "انصراف",
+          style: "cancel",
         },
-      },
-    ]);
+        {
+          text: "خروج",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await clearLogin();
+              router.replace("/login");
+            } catch {
+              Alert.alert("خطا", "خروج از حساب انجام نشد.");
+            }
+          },
+        },
+      ],
+    );
   };
+
+  // نمایش صفحه حساب کاربری
+  // بدون حذف نوار پایین برنامه
+  if (showProfile) {
+    return (
+      <UserProfile
+        onBack={() => {
+          setShowProfile(false);
+          loadUser();
+        }}
+      />
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       {/* هدر صفحه */}
-
       <View style={styles.header}>
         <Text style={styles.headerTitle}>تنظیمات</Text>
       </View>
@@ -142,125 +131,101 @@ export default function SettingsScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* حساب کاربری */}
-
         <TouchableOpacity
           style={styles.card}
-          onPress={comingSoon}
           activeOpacity={0.8}
+          onPress={() => setShowProfile(true)}
         >
-          <View style={styles.cardContent}>
+          <Ionicons name="person-circle-outline" size={32} color="#172126" />
+
+          <View style={styles.cardDetails}>
             <Text style={styles.cardTitle}>حساب کاربری</Text>
 
-            <Text style={styles.cardSubtitle}>
-              {username ||
-                (loading
-                  ? "در حال دریافت اطلاعات..."
-                  : "نام کاربری در دسترس نیست")}
-            </Text>
+            <Text style={styles.cardSubtitle}>{username || "کاربر"}</Text>
           </View>
 
-          <Ionicons name="person-outline" size={30} color="#111111" />
+          <Ionicons name="chevron-back" size={22} color="#858585" />
         </TouchableOpacity>
 
         {/* اتصال به حساب سلف */}
-
         <TouchableOpacity
           style={styles.card}
-          onPress={() => router.push("/university-account")}
           activeOpacity={0.8}
+          onPress={() => router.push("/university-account")}
         >
-          {loading ? (
-            <ActivityIndicator size="small" color="#07966c" />
-          ) : (
-            <View
-              style={[
-                styles.statusBadge,
+          <Ionicons name="link-outline" size={32} color="#172126" />
 
-                isConnected === true
-                  ? styles.connectedBadge
-                  : isConnected === false
-                    ? styles.disconnectedBadge
-                    : styles.unknownBadge,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.statusText,
-
-                  isConnected === true
-                    ? styles.connectedText
-                    : isConnected === false
-                      ? styles.disconnectedText
-                      : styles.unknownText,
-                ]}
-              >
-                {isConnected === true
-                  ? "متصل است"
-                  : isConnected === false
-                    ? "نیاز به اتصال"
-                    : "وضعیت نامشخص"}
-              </Text>
-            </View>
-          )}
-
-          <View style={styles.cardContent}>
+          <View style={styles.cardDetails}>
             <Text style={styles.cardTitle}>اتصال به حساب سلف</Text>
-
-            <Text style={styles.cardSubtitle}>
-              {loading
-                ? "در حال بررسی اتصال..."
-                : isConnected === true
-                  ? "حساب سلف متصل شده است"
-                  : isConnected === false
-                    ? "هنوز متصل نشده است"
-                    : "امکان بررسی وضعیت اتصال وجود ندارد"}
-            </Text>
           </View>
 
-          <Ionicons name="link-outline" size={30} color="#111111" />
+          <View
+            style={[
+              styles.statusBadge,
+              connected === true
+                ? styles.connectedBadge
+                : connected === false
+                  ? styles.disconnectedBadge
+                  : styles.unknownBadge,
+            ]}
+          >
+            <Text
+              style={[
+                styles.statusText,
+                connected === true
+                  ? styles.connectedText
+                  : connected === false
+                    ? styles.disconnectedText
+                    : styles.unknownText,
+              ]}
+            >
+              {connected === true
+                ? "متصل"
+                : connected === false
+                  ? "متصل نیست"
+                  : "نامشخص"}
+            </Text>
+          </View>
         </TouchableOpacity>
 
         {/* اعلان‌ها */}
-
         <TouchableOpacity
           style={styles.card}
-          onPress={comingSoon}
           activeOpacity={0.8}
+          onPress={() => comingSoon("اعلان‌ها")}
         >
-          <View style={styles.cardContent}>
-            <Text style={styles.cardTitle}>اعلان ها</Text>
+          <Ionicons name="notifications-outline" size={32} color="#172126" />
 
-            <Text style={styles.cardSubtitle}>
-              گزارش هفته، مشکل رزرو، اعتبار
-            </Text>
+          <View style={styles.cardDetails}>
+            <Text style={styles.cardTitle}>اعلان‌ها</Text>
           </View>
 
-          <Ionicons name="notifications-outline" size={32} color="#111111" />
+          <Ionicons name="chevron-back" size={22} color="#858585" />
         </TouchableOpacity>
 
         {/* تنظیمات رزرو */}
-
         <TouchableOpacity
           style={styles.card}
-          onPress={() => router.push("/schedule")}
           activeOpacity={0.8}
+          onPress={() => router.push("/schedule")}
         >
-          <View style={styles.cardContent}>
-            <Text style={styles.cardTitle}>تنظیمات رزرو</Text>
+          <Ionicons name="calendar-outline" size={32} color="#172126" />
 
-            <Text style={styles.cardSubtitle}>غذا، روز، وعده و قوانین</Text>
+          <View style={styles.cardDetails}>
+            <Text style={styles.cardTitle}>تنظیمات رزرو</Text>
           </View>
 
-          <View style={{ width: 30 }} />
+          <Ionicons name="chevron-back" size={22} color="#858585" />
         </TouchableOpacity>
 
         {/* خروج از حساب */}
-
         <TouchableOpacity
           style={styles.logoutButton}
-          onPress={handleLogout}
           activeOpacity={0.8}
+          onPress={handleLogout}
         >
+          <Ionicons name="log-out-outline" size={27} color="#ad1818" />
+
           <Text style={styles.logoutText}>خروج از حساب</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -282,18 +247,13 @@ const styles = StyleSheet.create({
   },
 
   headerTitle: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: "#111111",
-  },
-
-  backButton: {
-    position: "absolute",
-    right: 24,
-    padding: 8,
+    fontSize: 22,
+    fontWeight: "700",
+    color: "#172126",
   },
 
   content: {
+    flexGrow: 1,
     paddingHorizontal: 26,
     paddingTop: 48,
     paddingBottom: 35,
@@ -303,111 +263,108 @@ const styles = StyleSheet.create({
     minHeight: 105,
     backgroundColor: "#ffffff",
     borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
     marginBottom: 14,
 
-    flexDirection: "row",
+    flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 10,
+    gap: 14,
 
     borderWidth: 1,
     borderColor: "#eeeeee",
 
     elevation: 3,
-
     shadowColor: "#000000",
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
     shadowOffset: {
       width: 0,
       height: 2,
     },
-    shadowOpacity: 0.13,
-    shadowRadius: 3,
   },
 
-  cardContent: {
+  cardDetails: {
     flex: 1,
     alignItems: "flex-end",
+    justifyContent: "center",
+    gap: 7,
   },
 
   cardTitle: {
     fontSize: 18,
     fontWeight: "600",
-    color: "#111111",
+    color: "#172126",
     textAlign: "right",
   },
 
   cardSubtitle: {
     fontSize: 13,
-    color: "#111111",
+    color: "#858585",
     textAlign: "right",
-    marginTop: 10,
   },
 
   statusBadge: {
-    borderRadius: 30,
+    borderRadius: 12,
     paddingHorizontal: 10,
-    paddingVertical: 12,
+    paddingVertical: 8,
+    alignItems: "center",
+    justifyContent: "center",
   },
-
-  statusText: {
-    fontSize: 11,
-    fontWeight: "600",
-    textAlign: "center",
-  },
-
-  // حالت متصل
 
   connectedBadge: {
     backgroundColor: "#dcfce7",
+  },
+
+  disconnectedBadge: {
+    backgroundColor: "#fce7e7",
+  },
+
+  unknownBadge: {
+    backgroundColor: "#eeeeee",
+  },
+
+  statusText: {
+    fontSize: 12,
+    fontWeight: "600",
   },
 
   connectedText: {
     color: "#07966c",
   },
 
-  // حالت متصل نشده
-
-  disconnectedBadge: {
-    backgroundColor: "#fce7e7",
-  },
-
   disconnectedText: {
     color: "#ad1818",
   },
 
-  // حالت خطا در دریافت اطلاعات
-
-  unknownBadge: {
-    backgroundColor: "#eeeeee",
-  },
-
   unknownText: {
-    color: "#6b7280",
+    color: "#777777",
   },
 
   logoutButton: {
     minHeight: 68,
     backgroundColor: "#fce7e7",
     borderRadius: 16,
+    marginTop: 24,
+
+    flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 28,
+    gap: 12,
 
-    elevation: 3,
-
+    elevation: 2,
     shadowColor: "#000000",
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
     shadowOffset: {
       width: 0,
       height: 2,
     },
-    shadowOpacity: 0.12,
-    shadowRadius: 3,
   },
 
   logoutText: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: "#a91919",
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#ad1818",
   },
 });
