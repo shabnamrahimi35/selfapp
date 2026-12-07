@@ -135,13 +135,6 @@ export default function SettingsScreen() {
 
       <View style={styles.header}>
         <Text style={styles.headerTitle}>تنظیمات</Text>
-
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.replace("/(tabs)/home")}
-        >
-          <Ionicons name="arrow-forward-outline" size={28} color="#111111" />
-        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -249,7 +242,7 @@ export default function SettingsScreen() {
 
         <TouchableOpacity
           style={styles.card}
-          onPress={comingSoon}
+          onPress={() => router.push("/schedule")}
           activeOpacity={0.8}
         >
           <View style={styles.cardContent}>
