@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   Alert,
+  BackHandler,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,6 +24,23 @@ export default function SettingsScreen() {
   const [connected, setConnected] = useState<boolean | null>(null);
 
   const [showProfile, setShowProfile] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          if (showProfile) {
+            setShowProfile(false);
+            return true;
+          }
+
+          return false;
+        },
+      );
+
+      return () => subscription.remove();
+    }, [showProfile]),
+  );
 
   // دریافت اطلاعات واقعی کاربر از بک‌اند
   const loadUser = useCallback(async () => {
