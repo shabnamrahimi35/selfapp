@@ -4,9 +4,7 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
+  Keyboard,
   StyleSheet,
   Text,
   TextInput,
@@ -14,6 +12,7 @@ import {
   View,
 } from "react-native";
 
+import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { clearLogin, getToken } from "../auth";
 import { API_URL } from "../config";
@@ -105,6 +104,7 @@ export default function UniversityAccountScreen() {
       return;
     }
 
+    Keyboard.dismiss();
     setLoading(true);
 
     try {
@@ -310,31 +310,72 @@ export default function UniversityAccountScreen() {
         <Text style={styles.headerTitle}>اتصال به حساب سلف</Text>
       </View>
 
-      <KeyboardAvoidingView
+      <KeyboardAwareScrollView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        contentContainerStyle={styles.content}
+        enableOnAndroid={true}
+        enableAutomaticScroll={true}
+        extraScrollHeight={24}
+        keyboardDismissMode="none"
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {/* حالت اول: دریافت وضعیت اتصال */}
+        {/* حالت اول: دریافت وضعیت اتصال */}
 
-          {checking ? (
-            <View style={styles.checkingBox}>
-              <ActivityIndicator size="large" color="#07966c" />
+        {checking ? (
+          <View style={styles.checkingBox}>
+            <ActivityIndicator size="large" color="#07966c" />
 
-              <Text style={styles.checkingText}>
-                در حال بررسی وضعیت حساب...
-              </Text>
+            <Text style={styles.checkingText}>در حال بررسی وضعیت حساب...</Text>
+          </View>
+        ) : statusError ? (
+          /* حالت دوم: خطای دریافت اطلاعات */
+
+          <>
+            <View style={styles.errorBox}>
+              <Text style={styles.errorText}>{statusError}</Text>
+
+              <Ionicons name="alert-circle-outline" size={24} color="#ad1818" />
             </View>
-          ) : statusError ? (
-            /* حالت دوم: خطای دریافت اطلاعات */
 
-            <>
+            <TouchableOpacity
+              style={styles.editButton}
+              onPress={fetchSelfProfile}
+            >
+              <Text style={styles.editButtonText}>تلاش مجدد</Text>
+
+              <Ionicons name="refresh-outline" size={24} color="#111111" />
+            </TouchableOpacity>
+          </>
+        ) : connected && !editing ? (
+          /* حالت سوم: حساب سلف متصل است */
+
+          <>
+            {/* کادر سبز وضعیت اتصال */}
+
+            <View style={styles.connectedBox}>
+              <Ionicons name="checkmark-circle" size={48} color="#07966c" />
+
+              <Text style={styles.connectedText}>حساب سلف متصل است</Text>
+            </View>
+
+            {/* نمایش نام کاربری سلف */}
+
+            <View style={styles.accountBox}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.accountLabel}>نام کاربری سلف</Text>
+
+                <Text style={styles.accountUsername}>{selfUsername}</Text>
+              </View>
+
+              <Ionicons name="person-outline" size={32} color="#111111" />
+            </View>
+
+            {/* نمایش خطا */}
+
+            {error !== "" && (
               <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{statusError}</Text>
+                <Text style={styles.errorText}>{error}</Text>
 
                 <Ionicons
                   name="alert-circle-outline"
@@ -342,236 +383,185 @@ export default function UniversityAccountScreen() {
                   color="#ad1818"
                 />
               </View>
+            )}
 
-              <TouchableOpacity
-                style={styles.editButton}
-                onPress={fetchSelfProfile}
-              >
-                <Text style={styles.editButtonText}>تلاش مجدد</Text>
+            {/* دکمه تغییر اطلاعات */}
 
-                <Ionicons name="refresh-outline" size={24} color="#111111" />
-              </TouchableOpacity>
-            </>
-          ) : connected && !editing ? (
-            /* حالت سوم: حساب سلف متصل است */
+            <TouchableOpacity
+              style={[styles.editButton, loading && styles.disabledButton]}
+              onPress={handleEdit}
+              disabled={loading}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.editButtonText}>تغییر اطلاعات حساب</Text>
 
-            <>
-              {/* کادر سبز وضعیت اتصال */}
+              <Ionicons name="create-outline" size={25} color="#111111" />
+            </TouchableOpacity>
 
-              <View style={styles.connectedBox}>
-                <Ionicons name="checkmark-circle" size={48} color="#07966c" />
+            {/* دکمه قطع اتصال */}
 
-                <Text style={styles.connectedText}>حساب سلف متصل است</Text>
-              </View>
+            <TouchableOpacity
+              style={[
+                styles.disconnectButton,
+                loading && styles.disabledButton,
+              ]}
+              onPress={confirmDisconnect}
+              disabled={loading}
+              activeOpacity={0.8}
+            >
+              {loading ? (
+                <View style={styles.loadingContent}>
+                  <ActivityIndicator color="#ad1818" />
 
-              {/* نمایش نام کاربری سلف */}
-
-              <View style={styles.accountBox}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.accountLabel}>نام کاربری سلف</Text>
-
-                  <Text style={styles.accountUsername}>{selfUsername}</Text>
+                  <Text style={styles.disconnectLoadingText}>
+                    در حال قطع اتصال...
+                  </Text>
                 </View>
+              ) : (
+                <>
+                  <Text style={styles.disconnectText}>قطع اتصال</Text>
 
-                <Ionicons name="person-outline" size={32} color="#111111" />
-              </View>
-
-              {/* نمایش خطا */}
-
-              {error !== "" && (
-                <View style={styles.errorBox}>
-                  <Text style={styles.errorText}>{error}</Text>
-
-                  <Ionicons
-                    name="alert-circle-outline"
-                    size={24}
-                    color="#ad1818"
-                  />
-                </View>
+                  <Ionicons name="unlink-outline" size={25} color="#ad1818" />
+                </>
               )}
+            </TouchableOpacity>
+          </>
+        ) : (
+          /* حالت چهارم: فرم اتصال یا ویرایش */
 
-              {/* دکمه تغییر اطلاعات */}
+          <>
+            {/* توضیحات بالای فرم */}
 
-              <TouchableOpacity
-                style={[styles.editButton, loading && styles.disabledButton]}
-                onPress={handleEdit}
-                disabled={loading}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.editButtonText}>تغییر اطلاعات حساب</Text>
+            <Text style={styles.description}>
+              {editing
+                ? "برای تغییر اطلاعات حساب سلف، نام کاربری و رمز عبور جدید را وارد کنید."
+                : "برای استفاده از امکانات رزرو خودکار غذا، ابتدا حساب کاربری خود در سامانه سلف دانشگاه را به اپلیکیشن متصل کنید."}
+            </Text>
 
-                <Ionicons name="create-outline" size={25} color="#111111" />
-              </TouchableOpacity>
+            {/* نمایش پیام خطا */}
 
-              {/* دکمه قطع اتصال */}
-
-              <TouchableOpacity
-                style={[
-                  styles.disconnectButton,
-                  loading && styles.disabledButton,
-                ]}
-                onPress={confirmDisconnect}
-                disabled={loading}
-                activeOpacity={0.8}
-              >
-                {loading ? (
-                  <View style={styles.loadingContent}>
-                    <ActivityIndicator color="#ad1818" />
-
-                    <Text style={styles.disconnectLoadingText}>
-                      در حال قطع اتصال...
-                    </Text>
-                  </View>
-                ) : (
-                  <>
-                    <Text style={styles.disconnectText}>قطع اتصال</Text>
-
-                    <Ionicons name="unlink-outline" size={25} color="#ad1818" />
-                  </>
-                )}
-              </TouchableOpacity>
-            </>
-          ) : (
-            /* حالت چهارم: فرم اتصال یا ویرایش */
-
-            <>
-              {/* توضیحات بالای فرم */}
-
-              <Text style={styles.description}>
-                {editing
-                  ? "برای تغییر اطلاعات حساب سلف، نام کاربری و رمز عبور جدید را وارد کنید."
-                  : "برای استفاده از امکانات رزرو خودکار غذا، ابتدا حساب کاربری خود در سامانه سلف دانشگاه را به اپلیکیشن متصل کنید."}
-              </Text>
-
-              {/* نمایش پیام خطا */}
-
-              {error !== "" && (
-                <View style={styles.errorBox}>
-                  <Text style={styles.errorText}>{error}</Text>
-
-                  <Ionicons
-                    name="alert-circle-outline"
-                    size={24}
-                    color="#ad1818"
-                  />
-                </View>
-              )}
-
-              {/* فیلد نام کاربری */}
-
-              <View style={styles.inputBox}>
-                <View style={styles.inputContent}>
-                  <Text style={styles.inputLabel}>نام کاربری</Text>
-
-                  <TextInput
-                    style={styles.input}
-                    placeholder="نام کاربری سامانه سلف"
-                    placeholderTextColor="#9ca3af"
-                    value={username}
-                    onChangeText={(text) => {
-                      setUsername(text);
-                      setError("");
-                    }}
-                    maxLength={100}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    editable={!loading}
-                  />
-                </View>
-
-                <Ionicons name="person-outline" size={28} color="#111111" />
-              </View>
-
-              {/* فیلد رمز عبور */}
-
-              <View style={styles.inputBox}>
-                <TouchableOpacity
-                  onPress={() => setShowPassword(!showPassword)}
-                  style={styles.eyeButton}
-                  disabled={loading}
-                  accessibilityLabel={
-                    showPassword ? "مخفی کردن رمز عبور" : "نمایش رمز عبور"
-                  }
-                >
-                  <Ionicons
-                    name={showPassword ? "eye-outline" : "eye-off-outline"}
-                    size={23}
-                    color="#6b7280"
-                  />
-                </TouchableOpacity>
-
-                <View style={styles.inputContent}>
-                  <Text style={styles.inputLabel}>رمز عبور</Text>
-
-                  <TextInput
-                    style={styles.input}
-                    placeholder="رمز عبور سامانه سلف"
-                    placeholderTextColor="#9ca3af"
-                    value={password}
-                    onChangeText={(text) => {
-                      setPassword(text);
-                      setError("");
-                    }}
-                    secureTextEntry={!showPassword}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    editable={!loading}
-                  />
-                </View>
+            {error !== "" && (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>{error}</Text>
 
                 <Ionicons
-                  name="lock-closed-outline"
-                  size={28}
-                  color="#111111"
+                  name="alert-circle-outline"
+                  size={24}
+                  color="#ad1818"
+                />
+              </View>
+            )}
+
+            {/* فیلد نام کاربری */}
+
+            <View style={styles.inputBox}>
+              <View style={styles.inputContent}>
+                <Text style={styles.inputLabel}>نام کاربری</Text>
+
+                <TextInput
+                  style={styles.input}
+                  placeholder="نام کاربری سامانه سلف"
+                  placeholderTextColor="#9ca3af"
+                  value={username}
+                  onChangeText={(text) => {
+                    setUsername(text);
+                    setError("");
+                  }}
+                  maxLength={100}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!loading}
                 />
               </View>
 
-              {/* توضیحات پایین فرم */}
+              <Ionicons name="person-outline" size={28} color="#111111" />
+            </View>
 
-              <Text style={styles.note}>
-                توجه داشته باشید که نام کاربری و رمز عبور وارد شده باید مربوط به
-                سامانه سلف دانشگاه باشد، نه حساب کاربری شما در این اپلیکیشن.
-              </Text>
+            {/* فیلد رمز عبور */}
 
-              {/* دکمه اتصال یا ذخیره تغییرات */}
-
+            <View style={styles.inputBox}>
               <TouchableOpacity
-                style={[styles.connectButton, loading && styles.disabledButton]}
-                onPress={handleConnect}
+                onPress={() => setShowPassword(!showPassword)}
+                style={styles.eyeButton}
+                disabled={loading}
+                accessibilityLabel={
+                  showPassword ? "مخفی کردن رمز عبور" : "نمایش رمز عبور"
+                }
+              >
+                <Ionicons
+                  name={showPassword ? "eye-outline" : "eye-off-outline"}
+                  size={23}
+                  color="#6b7280"
+                />
+              </TouchableOpacity>
+
+              <View style={styles.inputContent}>
+                <Text style={styles.inputLabel}>رمز عبور</Text>
+
+                <TextInput
+                  style={styles.input}
+                  placeholder="رمز عبور سامانه سلف"
+                  placeholderTextColor="#9ca3af"
+                  value={password}
+                  onChangeText={(text) => {
+                    setPassword(text);
+                    setError("");
+                  }}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!loading}
+                />
+              </View>
+
+              <Ionicons name="lock-closed-outline" size={28} color="#111111" />
+            </View>
+
+            {/* توضیحات پایین فرم */}
+
+            <Text style={styles.note}>
+              توجه داشته باشید که نام کاربری و رمز عبور وارد شده باید مربوط به
+              سامانه سلف دانشگاه باشد، نه حساب کاربری شما در این اپلیکیشن.
+            </Text>
+
+            {/* دکمه اتصال یا ذخیره تغییرات */}
+
+            <TouchableOpacity
+              style={[styles.connectButton, loading && styles.disabledButton]}
+              onPress={handleConnect}
+              disabled={loading}
+              activeOpacity={0.8}
+            >
+              {loading ? (
+                <View style={styles.loadingContent}>
+                  <ActivityIndicator color="#111111" />
+
+                  <Text style={styles.loadingText}>
+                    در حال بررسی اطلاعات...
+                  </Text>
+                </View>
+              ) : (
+                <Text style={styles.connectButtonText}>
+                  {editing ? "ذخیره تغییرات" : "اتصال به حساب سلف"}
+                </Text>
+              )}
+            </TouchableOpacity>
+
+            {/* دکمه انصراف فقط در حالت ویرایش */}
+
+            {editing && (
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={cancelEdit}
                 disabled={loading}
                 activeOpacity={0.8}
               >
-                {loading ? (
-                  <View style={styles.loadingContent}>
-                    <ActivityIndicator color="#111111" />
-
-                    <Text style={styles.loadingText}>
-                      در حال بررسی اطلاعات...
-                    </Text>
-                  </View>
-                ) : (
-                  <Text style={styles.connectButtonText}>
-                    {editing ? "ذخیره تغییرات" : "اتصال به حساب سلف"}
-                  </Text>
-                )}
+                <Text style={styles.cancelButtonText}>انصراف</Text>
               </TouchableOpacity>
-
-              {/* دکمه انصراف فقط در حالت ویرایش */}
-
-              {editing && (
-                <TouchableOpacity
-                  style={styles.cancelButton}
-                  onPress={cancelEdit}
-                  disabled={loading}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.cancelButtonText}>انصراف</Text>
-                </TouchableOpacity>
-              )}
-            </>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+            )}
+          </>
+        )}
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }
