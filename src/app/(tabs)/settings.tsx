@@ -173,7 +173,7 @@ export default function SettingsScreen() {
 
         <TouchableOpacity
           style={styles.card}
-          onPress={comingSoon}
+          onPress={() => router.push("/university-account")}
           activeOpacity={0.8}
         >
           {loading ? (
