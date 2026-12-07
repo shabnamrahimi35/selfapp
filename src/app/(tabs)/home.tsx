@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -60,6 +60,12 @@ export default function HomeScreen() {
   // موجودی کیف پول
 
   const [balance, setBalance] = useState<number | null>(null);
+  const [shortfall, setShortfall] = useState<number | null>(null);
+  const [estimateRange, setEstimateRange] = useState("");
+  const [estimatePending, setEstimatePending] = useState(false);
+  const [estimateError, setEstimateError] = useState(false);
+  const requestId = useRef(0);
+  const previousUsername = useRef<string | null>(null);
 
   // وضعیت رزرو خودکار
 
@@ -84,119 +90,180 @@ export default function HomeScreen() {
   // دریافت اطلاعات صفحه خانه
 
   const fetchHomeData = useCallback(async () => {
+    const id = ++requestId.current;
+    const current = () => id === requestId.current;
     setLoading(true);
     setError("");
-    setBalance(null);
-    setConnected(null);
-    setScheduleReady(false);
-    setReservationsReady(false);
-    setReservations([]);
+    setEstimatePending(true);
+    setEstimateError(false);
+
+    const clearAccountData = () => {
+      setBalance(null);
+      setShortfall(null);
+      setEstimateRange("");
+      setReservations([]);
+      setReservationsReady(false);
+    };
 
     try {
       const token = await getToken();
       const savedUsername = await getUsername();
-
-      setUsername(savedUsername || "");
-
+      if (!current()) return;
       if (!token) {
         router.replace("/login");
         return;
       }
-
-      const headers = {
-        Authorization: `Token ${token}`,
+      if (previousUsername.current !== savedUsername) {
+        clearAccountData();
+        setConnected(null);
+        setSlots([]);
+        setScheduleReady(false);
+        setAutoReserve(false);
+        previousUsername.current = savedUsername;
+      }
+      setUsername(savedUsername || "");
+      const headers = { Authorization: `Token ${token}` };
+      const get = async (path: string) => {
+        const response = await fetch(`${API_URL}/api/self/${path}/`, {
+          headers,
+        });
+        if (!current()) return null;
+        if (response.status === 401) {
+          ++requestId.current;
+          clearAccountData();
+          await clearLogin();
+          router.replace("/login");
+          return null;
+        }
+        if (!response.ok) throw new Error(path);
+        return response.json();
       };
-
-      // دریافت وضعیت اتصال و برنامه رزرو
-
-      const [profileResponse, scheduleResponse] = await Promise.all([
-        fetch(`${API_URL}/api/self/profile/`, {
-          headers,
-        }),
-
-        fetch(`${API_URL}/api/self/schedule/`, {
-          headers,
-        }),
+      const [profile, schedule] = await Promise.all([
+        get("profile"),
+        get("schedule"),
       ]);
-
-      if (profileResponse.status === 401 || scheduleResponse.status === 401) {
-        await clearLogin();
-        router.replace("/login");
-        return;
-      }
-
-      if (!profileResponse.ok || !scheduleResponse.ok) {
-        setError("دریافت اطلاعات حساب یا برنامه رزرو ناموفق بود.");
-        return;
-      }
-
-      const profile = await profileResponse.json();
-      const schedule = await scheduleResponse.json();
-
+      if (!current() || !profile || !schedule) return;
       const isConnected = profile.connected === true;
-
+      const nextSlots = Array.isArray(schedule.slots) ? schedule.slots : [];
       setConnected(isConnected);
       setAutoReserve(schedule.is_active === true);
-      setSlots(Array.isArray(schedule.slots) ? schedule.slots : []);
+      setSlots(nextSlots);
       setScheduleReady(true);
+      if (!isConnected) {
+        clearAccountData();
+        return;
+      }
 
-      // اگر حساب سلف متصل باشد
-
-      if (isConnected) {
-        const results = await Promise.allSettled([
-          fetch(`${API_URL}/api/self/wallet/`, {
-            headers,
-          }),
-
-          fetch(`${API_URL}/api/self/reservations/`, {
-            headers,
-          }),
-        ]);
-
-        // دریافت موجودی کیف پول
-
-        const walletResult = results[0];
-
-        if (walletResult.status === "fulfilled" && walletResult.value.ok) {
-          const wallet = await walletResult.value.json();
-
+      // اطلاعات قبلی تا رسیدن پاسخ جدید باقی می‌مانند.
+      // درخواست‌ها مستقل هستند تا برآورد کند، کیف پول و رزروها را معطل نکند.
+      let estimateHasBalance = false;
+      const walletTask = async () => {
+        try {
+          const wallet = await get("wallet");
           if (
-            wallet.balance !== null &&
-            wallet.balance !== undefined &&
+            current() &&
+            !estimateHasBalance &&
+            wallet?.balance != null &&
             Number.isFinite(Number(wallet.balance))
           ) {
             setBalance(Number(wallet.balance));
           }
+        } catch {
+          /* آخرین موجودی معتبر حفظ می‌شود. */
         }
-
-        // دریافت رزروهای ثبت‌شده
-
-        const reservationResult = results[1];
-
-        if (
-          reservationResult.status === "fulfilled" &&
-          reservationResult.value.ok
-        ) {
-          const data = await reservationResult.value.json();
-
-          if (Array.isArray(data)) {
+      };
+      const reservationsTask = async () => {
+        try {
+          const data = await get("reservations");
+          if (current() && Array.isArray(data)) {
             setReservations(data);
             setReservationsReady(true);
           }
+        } catch {
+          /* آخرین رزروهای معتبر حفظ می‌شوند. */
         }
-      }
+      };
+      const estimateTask = async () => {
+        try {
+          if (nextSlots.length === 0) {
+            setShortfall(null);
+            setEstimateRange("");
+            return;
+          }
+          const estimate = await get("estimate");
+          if (!current()) return;
+          if (
+            !estimate ||
+            typeof estimate.is_enough !== "boolean" ||
+            estimate.shortfall == null ||
+            !Number.isFinite(Number(estimate.shortfall))
+          ) {
+            throw new Error("estimate");
+          }
+          if (
+            estimate.balance != null &&
+            Number.isFinite(Number(estimate.balance))
+          ) {
+            estimateHasBalance = true;
+            setBalance(Number(estimate.balance));
+          }
+          setShortfall(
+            estimate.is_enough === false && Number(estimate.shortfall) > 0
+              ? Number(estimate.shortfall)
+              : null,
+          );
+          setEstimateRange(
+            estimate.from_date && estimate.to_date
+              ? `از ${estimate.from_date} تا ${estimate.to_date}`
+              : "",
+          );
+          if (__DEV__) {
+            console.log("Estimate:", {
+              balance: estimate.balance,
+              estimated_total: estimate.estimated_total,
+              shortfall: estimate.shortfall,
+              is_enough: estimate.is_enough,
+              from_date: estimate.from_date,
+              to_date: estimate.to_date,
+              reservations_count: estimate.reservations_count,
+              unestimated_count: estimate.unestimated_count,
+            });
+          }
+        } catch {
+          if (current()) {
+            setShortfall(null);
+            setEstimateRange("");
+            setEstimateError(true);
+          }
+        } finally {
+          if (current()) setEstimatePending(false);
+        }
+      };
+      await Promise.allSettled([
+        walletTask(),
+        reservationsTask(),
+        estimateTask(),
+      ]);
     } catch {
-      setError("ارتباط با سرور برقرار نشد.");
+      if (current()) {
+        setError("دریافت اطلاعات جدید ناموفق بود. دوباره تلاش کنید.");
+        setShortfall(null);
+        setEstimateRange("");
+      }
     } finally {
-      setLoading(false);
+      if (current()) {
+        setLoading(false);
+        setEstimatePending(false);
+      }
     }
   }, [router]);
-
-  // دریافت اطلاعات هنگام ورود به صفحه خانه
 
   useFocusEffect(
     useCallback(() => {
       fetchHomeData();
+      return () => {
+        ++requestId.current;
+      };
     }, [fetchHomeData]),
   );
 
@@ -308,7 +375,7 @@ export default function HomeScreen() {
 
   const formattedBalance =
     balance !== null
-      ? Math.floor(balance / 10).toLocaleString("fa-IR")
+      ? (balance / 10).toLocaleString("fa-IR", { maximumFractionDigits: 1 })
       : "نامشخص";
 
   // مرتب‌سازی رزروهای ثبت‌شده
@@ -343,7 +410,7 @@ export default function HomeScreen() {
 
         {/* نمایش وضعیت بارگذاری */}
 
-        {loading && (
+        {loading && !scheduleReady && (
           <ActivityIndicator
             size="small"
             color="#07966c"
@@ -386,7 +453,7 @@ export default function HomeScreen() {
             </>
           ) : (
             <Text style={styles.noReservation}>
-              {loading
+              {loading && !reservationsReady
                 ? "در حال دریافت اطلاعات..."
                 : connected === false
                   ? "برای مشاهده رزروها به سلف متصل شوید."
@@ -447,10 +514,50 @@ export default function HomeScreen() {
             {connected === false
               ? "ابتدا حساب سلف را متصل کنید."
               : balance !== null
-                ? "اعتبار حساب سلف دانشگاه"
+                ? loading
+                  ? "آخرین موجودی؛ در حال به‌روزرسانی"
+                  : "اعتبار حساب سلف دانشگاه"
                 : "موجودی در دسترس نیست."}
           </Text>
         </View>
+
+        {/* هشدار کمبود موجودی */}
+        {connected === true && shortfall !== null && (
+          <View style={styles.shortfallCard}>
+            <View style={styles.cardHeading}>
+              <Text style={styles.shortfallTitle}>کمبود موجودی</Text>
+              <Ionicons name="warning-outline" size={27} color="#ad1818" />
+            </View>
+            <Text style={styles.shortfallDescription}>
+              موجودی شما برای رزرو غذاهای برنامه‌ریزی‌شده کافی نیست.
+            </Text>
+            {estimateRange !== "" && (
+              <Text style={styles.shortfallDescription}>
+                بازه برآورد: {estimateRange}
+              </Text>
+            )}
+            {estimatePending && (
+              <Text style={styles.shortfallDescription}>
+                برآورد قبلی؛ در حال به‌روزرسانی...
+              </Text>
+            )}
+            <View style={styles.shortfallRow}>
+              <Text style={styles.shortfallAmount}>
+                {(shortfall / 10).toLocaleString("fa-IR", {
+                  maximumFractionDigits: 1,
+                })}{" "}
+                تومان
+              </Text>
+              <Text style={styles.shortfallDescription}>مبلغ کسری موجودی:</Text>
+            </View>
+          </View>
+        )}
+
+        {connected === true && estimateError && (
+          <Text style={styles.weekDescription}>
+            برآورد هزینه فعلاً در دسترس نیست.
+          </Text>
+        )}
 
         {/* کارت رزرو خودکار */}
 
@@ -707,6 +814,40 @@ const styles = StyleSheet.create({
     color: "#745600",
     textAlign: "right",
     marginTop: 7,
+  },
+
+  shortfallCard: {
+    backgroundColor: "#fce7e7",
+    borderRadius: 18,
+    padding: 20,
+    marginBottom: 18,
+  },
+  shortfallTitle: {
+    color: "#ad1818",
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  shortfallDescription: {
+    color: "#7f1d1d",
+    fontSize: 13,
+    lineHeight: 24,
+    textAlign: "right",
+    marginTop: 8,
+  },
+  shortfallRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    borderTopWidth: 1,
+    borderTopColor: "#eacaca",
+    marginTop: 12,
+    paddingTop: 8,
+  },
+  shortfallAmount: {
+    color: "#ad1818",
+    fontSize: 17,
+    fontWeight: "700",
   },
 
   autoCard: {
