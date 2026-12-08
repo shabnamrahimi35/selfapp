@@ -225,7 +225,7 @@ export default function SettingsScreen() {
         <TouchableOpacity
           style={styles.card}
           activeOpacity={0.8}
-          onPress={() => router.push("/schedule")}
+          onPress={() => router.push("/(tabs)/preferences/schedule")}
         >
           <Ionicons name="calendar-outline" size={32} color="#172126" />
 

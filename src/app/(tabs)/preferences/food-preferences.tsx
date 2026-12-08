@@ -16,9 +16,8 @@ import {
   View,
 } from "react-native";
 
-import { getToken } from "../../auth";
-
-import { API_URL } from "../../config";
+import { getToken } from "../../../auth";
+import { API_URL } from "../../../config";
 
 type Food = {
   food_id: number;

@@ -11,8 +11,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { clearLogin, getToken } from "../auth";
-import { API_URL } from "../config";
+import { clearLogin, getToken } from "../../../auth";
+import { API_URL } from "../../../config";
 
 const GREEN = "#07966c";
 const DAYS = [
@@ -189,7 +189,9 @@ export default function ScheduleScreen() {
   function goBack() {
     if (saving) return;
     const leave = () =>
-      router.canGoBack() ? router.back() : router.replace("/(tabs)/settings");
+      router.canGoBack()
+        ? router.back()
+        : router.replace("/(tabs)/preferences");
     if (dirty || draft)
       Alert.alert("تغییرات ذخیره نشده", "بدون ذخیره خارج می‌شوید؟", [
         { text: "ماندن", style: "cancel" },
@@ -198,7 +200,7 @@ export default function ScheduleScreen() {
     else leave();
   }
   return (
-    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.header}>
         <View style={{ width: 32 }} />
         <Text style={styles.headerTitle}>مدیریت زمان رزرو</Text>
