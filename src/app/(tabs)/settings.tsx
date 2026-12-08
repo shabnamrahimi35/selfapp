@@ -221,21 +221,6 @@ export default function SettingsScreen() {
           <Ionicons name="chevron-back" size={22} color="#858585" />
         </TouchableOpacity>
 
-        {/* تنظیمات رزرو */}
-        <TouchableOpacity
-          style={styles.card}
-          activeOpacity={0.8}
-          onPress={() => router.push("/(tabs)/preferences/schedule")}
-        >
-          <Ionicons name="calendar-outline" size={32} color="#172126" />
-
-          <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>تنظیمات رزرو</Text>
-          </View>
-
-          <Ionicons name="chevron-back" size={22} color="#858585" />
-        </TouchableOpacity>
-
         {/* خروج از حساب */}
         <TouchableOpacity
           style={styles.logoutButton}
