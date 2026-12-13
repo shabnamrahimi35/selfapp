@@ -28,7 +28,7 @@ type Food = {
 };
 
 type Fallback = "any_available" | "skip_and_notify";
-
+type PriorityMode = "self_first" | "food_first";
 type PickerMode = "priority" | "disliked";
 
 const GREEN = "#07966c";
@@ -45,6 +45,8 @@ export default function PreferencesScreen() {
   const [disliked, setDisliked] = useState<Food[]>([]);
 
   const [fallback, setFallback] = useState<Fallback>("any_available");
+
+  const [priorityMode, setPriorityMode] = useState<PriorityMode>("self_first");
 
   const [loading, setLoading] = useState(true);
 
@@ -129,6 +131,12 @@ export default function PreferencesScreen() {
         preferencesData.fallback === "skip_and_notify"
           ? "skip_and_notify"
           : "any_available",
+      );
+
+      setPriorityMode(
+        preferencesData.priority_mode === "food_first"
+          ? "food_first"
+          : "self_first",
       );
     } catch (error) {
       Alert.alert(
@@ -217,10 +225,9 @@ export default function PreferencesScreen() {
 
       const body = {
         priorities: priorities.map((food) => food.food_id),
-
         disliked: disliked.map((food) => food.food_id),
-
         fallback,
+        priority_mode: priorityMode,
       };
 
       const res = await fetch(`${API_URL}/api/self/preferences/`, {
@@ -415,6 +422,64 @@ export default function PreferencesScreen() {
             }
             size={26}
             color={fallback === "skip_and_notify" ? "#16845d" : "#87948e"}
+          />
+        </TouchableOpacity>
+
+        <Text style={styles.sectionTitle}>اولویت شما برای رزرو</Text>
+
+        <Text style={{ textAlign: "right", marginBottom: 12 }}>
+          وقتی هم غذای دلخواهتان و هم سلف انتخابی‌تان در دسترس باشند، کدام‌یک را
+          در اولویت قرار می‌دهید؟
+        </Text>
+
+        <TouchableOpacity
+          style={[
+            styles.option,
+            priorityMode === "self_first" && styles.selectedOption,
+          ]}
+          onPress={() => setPriorityMode("self_first")}
+        >
+          <View style={styles.optionContent}>
+            <Text style={styles.optionText}>سلف انتخابی من</Text>
+            <Text style={styles.optionDescription}>
+              ترجیح می‌دهم از همان سلفی غذا بگیرم که انتخاب کرده‌ام.
+            </Text>
+          </View>
+
+          <Ionicons
+            name={
+              priorityMode === "self_first"
+                ? "radio-button-on"
+                : "radio-button-off"
+            }
+            size={26}
+            color={priorityMode === "self_first" ? "#16845d" : "#87948e"}
+          />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.option,
+            priorityMode === "food_first" && styles.selectedOption,
+          ]}
+          onPress={() => setPriorityMode("food_first")}
+        >
+          <View style={styles.optionContent}>
+            <Text style={styles.optionText}>غذای موردعلاقه‌ام</Text>
+            <Text style={styles.optionDescription}>
+              اگر غذای دلخواهم در سلف دیگری باشد، ترجیح می‌دهم همان غذا را
+              انتخاب کنم.
+            </Text>
+          </View>
+
+          <Ionicons
+            name={
+              priorityMode === "food_first"
+                ? "radio-button-on"
+                : "radio-button-off"
+            }
+            size={26}
+            color={priorityMode === "food_first" ? "#16845d" : "#87948e"}
           />
         </TouchableOpacity>
       </ScrollView>
@@ -773,6 +838,18 @@ const styles = StyleSheet.create({
     textAlign: "right",
 
     flexShrink: 1,
+  },
+
+  optionContent: {
+    flex: 1,
+  },
+
+  optionDescription: {
+    fontSize: 12,
+    color: "#6b7280",
+    textAlign: "right",
+    marginTop: 5,
+    lineHeight: 19,
   },
 
   saveFooter: {
