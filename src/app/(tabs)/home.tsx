@@ -87,6 +87,9 @@ export default function HomeScreen() {
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState("");
 
+  // نوتیف
+  const [unreadCount, setUnreadCount] = useState(0);
+
   // دریافت اطلاعات صفحه خانه
 
   const fetchHomeData = useCallback(async () => {
@@ -131,7 +134,7 @@ export default function HomeScreen() {
         if (response.status === 401) {
           ++requestId.current;
           clearAccountData();
-          await clearLogin();
+          // await clearLogin();
           router.replace("/login");
           return null;
         }
@@ -267,6 +270,45 @@ export default function HomeScreen() {
     }, [fetchHomeData]),
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      const fetchUnreadCount = async () => {
+        try {
+          const token = await getToken();
+
+          if (!token) return;
+
+          const response = await fetch(
+            `${API_URL}/api/self/notifications/?unread=1`,
+            {
+              headers: {
+                Authorization: `Token ${token}`,
+              },
+            },
+          );
+
+          if (response.ok) {
+            const data = await response.json();
+
+            if (active) {
+              setUnreadCount(data.unread_count ?? 0);
+            }
+          }
+        } catch (error) {
+          console.log("Notification count error:", error);
+        }
+      };
+
+      fetchUnreadCount();
+
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
   // فعال یا غیرفعال کردن رزرو خودکار
 
   const handleAutoReserve = async (value: boolean) => {
@@ -395,16 +437,47 @@ export default function HomeScreen() {
         {/* اطلاعات کاربر */}
 
         <View style={styles.header}>
+          <View style={styles.headerActions}>
+            {/* آیکون اعلان‌ها */}
+
+            <TouchableOpacity
+              style={styles.headerIconButton}
+              onPress={() => router.push("/(tabs)/notifications")}
+              activeOpacity={0.7}
+              accessibilityLabel={`اعلان‌ها، ${unreadCount.toLocaleString("fa-IR")} خوانده‌نشده`}
+            >
+              <View style={{ position: "relative" }}>
+                <Ionicons
+                  name="notifications-outline"
+                  size={24}
+                  color="#438A70"
+                />
+
+                {unreadCount > 0 && (
+                  <View pointerEvents="none" style={styles.notificationBadge}>
+                    <Text style={styles.notificationBadgeText}>
+                      {unreadCount > 99
+                        ? "+۹۹"
+                        : unreadCount.toLocaleString("fa-IR")}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </TouchableOpacity>
+
+            {/* آیکون پروفایل */}
+
+            <View style={styles.avatar}>
+              <Ionicons name="person-outline" size={28} color="#438A70" />
+            </View>
+          </View>
+
           <View style={styles.headerText}>
             <Text style={styles.greeting}>
               سلام، {username || "کاربر"} عزیز
             </Text>
 
             <Text style={styles.welcome}>به سلف اپ خوش آمدی</Text>
-          </View>
-
-          <View style={styles.avatar}>
-            <Ionicons name="person-outline" size={32} color="#07966c" />
           </View>
         </View>
 
@@ -413,7 +486,7 @@ export default function HomeScreen() {
         {loading && !scheduleReady && (
           <ActivityIndicator
             size="small"
-            color="#07966c"
+            color="#438A70"
             style={{ marginBottom: 15 }}
           />
         )}
@@ -425,7 +498,7 @@ export default function HomeScreen() {
             <Text style={styles.errorText}>{error}</Text>
 
             <TouchableOpacity onPress={fetchHomeData}>
-              <Ionicons name="refresh-outline" size={24} color="#ad1818" />
+              <Ionicons name="refresh-outline" size={24} color="#A65F63" />
             </TouchableOpacity>
           </View>
         )}
@@ -434,9 +507,9 @@ export default function HomeScreen() {
 
         <View style={styles.reservationCard}>
           <View style={styles.cardHeading}>
-            <Text style={styles.reservationTitle}>رزرو غذا</Text>
+            <Text style={styles.reservationTitle}>نزدیک‌ترین رزرو</Text>
 
-            <Ionicons name="restaurant-outline" size={27} color="#ffffff" />
+            <Ionicons name="restaurant-outline" size={24} color="#438A70" />
           </View>
 
           {firstReservation ? (
@@ -469,7 +542,7 @@ export default function HomeScreen() {
           >
             <Text style={styles.reservationLinkText}>مشاهده رزروها</Text>
 
-            <Ionicons name="chevron-back" size={18} color="#ffffff" />
+            <Ionicons name="chevron-back" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
 
@@ -480,7 +553,7 @@ export default function HomeScreen() {
             <View style={styles.cardHeading}>
               <Text style={styles.connectionTitle}>حساب سلف متصل نیست</Text>
 
-              <Ionicons name="alert-circle-outline" size={27} color="#ad1818" />
+              <Ionicons name="alert-circle-outline" size={27} color="#A65F63" />
             </View>
 
             <Text style={styles.connectionDescription}>
@@ -503,7 +576,7 @@ export default function HomeScreen() {
           <View style={styles.cardHeading}>
             <Text style={styles.walletTitle}>موجودی کیف پول</Text>
 
-            <Ionicons name="wallet-outline" size={30} color="#745600" />
+            <Ionicons name="wallet-outline" size={24} color="#827553" />
           </View>
 
           <Text style={styles.balance}>
@@ -522,11 +595,12 @@ export default function HomeScreen() {
         </View>
 
         {/* هشدار کمبود موجودی */}
+
         {connected === true && shortfall !== null && (
           <View style={styles.shortfallCard}>
             <View style={styles.cardHeading}>
               <Text style={styles.shortfallTitle}>کمبود موجودی</Text>
-              <Ionicons name="warning-outline" size={27} color="#ad1818" />
+              <Ionicons name="warning-outline" size={27} color="#A65F63" />
             </View>
             <Text style={styles.shortfallDescription}>
               موجودی شما برای رزرو غذاهای برنامه‌ریزی‌شده کافی نیست.
@@ -564,17 +638,17 @@ export default function HomeScreen() {
         <View style={styles.autoCard}>
           <View style={styles.autoRow}>
             {updating ? (
-              <ActivityIndicator color="#07966c" />
+              <ActivityIndicator color="#438A70" />
             ) : (
               <Switch
                 value={autoReserve && connected === true}
                 onValueChange={handleAutoReserve}
                 disabled={loading || updating || !scheduleReady}
                 trackColor={{
-                  false: "#d1d5db",
-                  true: "#07966c",
+                  false: "#DDE3DE",
+                  true: "#438A70",
                 }}
-                thumbColor="#ffffff"
+                thumbColor="#FFFFFF"
               />
             )}
 
@@ -590,7 +664,7 @@ export default function HomeScreen() {
               </Text>
             </View>
 
-            <Ionicons name="time-outline" size={29} color="#111111" />
+            <Ionicons name="time-outline" size={26} color="#438A70" />
           </View>
 
           <Text style={styles.autoDescription}>
@@ -604,7 +678,7 @@ export default function HomeScreen() {
           <View style={styles.cardHeading}>
             <Text style={styles.weekTitle}>برنامه هفتگی رزرو</Text>
 
-            <Ionicons name="calendar-outline" size={25} color="#111111" />
+            <Ionicons name="calendar-outline" size={24} color="#438A70" />
           </View>
 
           <View style={styles.daysRow}>
@@ -650,20 +724,59 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#faf7ed",
+    backgroundColor: "#F5F8F5",
   },
 
   content: {
-    paddingHorizontal: 22,
-    paddingTop: 22,
+    paddingHorizontal: 16,
+    paddingTop: 16,
     paddingBottom: 30,
   },
 
   header: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: 14,
     marginBottom: 26,
+  },
+
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+
+  headerIconButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E8EBE6",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  notificationBadge: {
+    position: "absolute",
+    top: -6,
+    right: -7,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    backgroundColor: "#A65F63",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 3,
+    borderWidth: 1,
+    borderColor: "#FFFFFF",
+  },
+
+  notificationBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontFamily: "Vazirmatn_600SemiBold",
   },
 
   headerText: {
@@ -671,24 +784,26 @@ const styles = StyleSheet.create({
   },
 
   greeting: {
-    fontSize: 21,
-    fontWeight: "800",
-    color: "#172126",
+    fontFamily: "Vazirmatn_700Bold",
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#343D38",
     textAlign: "right",
   },
 
   welcome: {
+    fontFamily: "Vazirmatn_400Regular",
     fontSize: 14,
-    color: "#6b7280",
+    color: "#858D87",
     textAlign: "right",
     marginTop: 5,
   },
 
   avatar: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: "#dcfce7",
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#E7F0EA",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -701,38 +816,43 @@ const styles = StyleSheet.create({
   },
 
   reservationCard: {
-    backgroundColor: "#07966c",
-    borderRadius: 20,
-    padding: 22,
+    backgroundColor: "#E7F0EA",
+    borderColor: "#DCE8DF",
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 18,
     minHeight: 175,
-    marginBottom: 18,
-    elevation: 3,
+    marginBottom: 16,
   },
 
   reservationTitle: {
-    color: "#ffffff",
-    fontSize: 19,
+    fontFamily: "Vazirmatn_700Bold",
+    color: "#343D38",
+    fontSize: 16,
     fontWeight: "700",
   },
 
   foodName: {
-    color: "#ffffff",
-    fontSize: 23,
+    fontFamily: "Vazirmatn_700Bold",
+    color: "#343D38",
+    fontSize: 20,
     fontWeight: "800",
     textAlign: "right",
     marginTop: 18,
   },
 
   reservationDetails: {
-    color: "#ffffff",
-    fontSize: 14,
+    fontFamily: "Vazirmatn_400Regular",
+    color: "#626B65",
+    fontSize: 13,
     textAlign: "right",
     marginTop: 8,
   },
 
   noReservation: {
-    color: "#ffffff",
-    fontSize: 16,
+    fontFamily: "Vazirmatn_400Regular",
+    color: "#626B65",
+    fontSize: 14,
     textAlign: "right",
     lineHeight: 26,
     marginTop: 20,
@@ -741,32 +861,41 @@ const styles = StyleSheet.create({
   reservationLink: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    alignSelf: "flex-start",
+    justifyContent: "center",
+    alignSelf: "stretch",
     gap: 5,
-    marginTop: 20,
+    marginTop: 18,
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: "#438A70",
   },
 
   reservationLinkText: {
-    color: "#ffffff",
+    fontFamily: "Vazirmatn_600SemiBold",
+    color: "#FFFFFF",
     fontSize: 13,
     fontWeight: "600",
   },
 
   connectionCard: {
-    backgroundColor: "#fce7e7",
-    borderRadius: 18,
-    padding: 20,
+    backgroundColor: "#FFFFFF",
+    borderColor: "#E8EBE6",
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 16,
     marginBottom: 18,
   },
 
   connectionTitle: {
-    color: "#ad1818",
+    fontFamily: "Vazirmatn_700Bold",
+    color: "#A65F63",
     fontSize: 17,
     fontWeight: "700",
   },
 
   connectionDescription: {
-    color: "#7f1d1d",
+    fontFamily: "Vazirmatn_400Regular",
+    color: "#626B65",
     fontSize: 14,
     lineHeight: 25,
     textAlign: "right",
@@ -774,7 +903,7 @@ const styles = StyleSheet.create({
   },
 
   connectionButton: {
-    backgroundColor: "#ffffff",
+    backgroundColor: "#FFFFFF",
     borderRadius: 12,
     paddingVertical: 13,
     alignItems: "center",
@@ -782,80 +911,95 @@ const styles = StyleSheet.create({
   },
 
   connectionButtonText: {
-    color: "#ad1818",
+    fontFamily: "Vazirmatn_700Bold",
+    color: "#A65F63",
     fontSize: 15,
     fontWeight: "700",
   },
 
   walletCard: {
-    backgroundColor: "#f3e5b3",
-    borderRadius: 18,
-    padding: 20,
-    marginBottom: 18,
-    elevation: 2,
+    backgroundColor: "#FFFFFF",
+    borderColor: "#E8EBE6",
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
   },
 
   walletTitle: {
+    fontFamily: "Vazirmatn_700Bold",
     fontSize: 17,
     fontWeight: "700",
-    color: "#745600",
+    color: "#827553",
   },
 
   balance: {
+    fontFamily: "Vazirmatn_700Bold",
     fontSize: 26,
     fontWeight: "800",
-    color: "#172126",
+    color: "#343D38",
     textAlign: "right",
     marginTop: 16,
   },
 
   walletDescription: {
+    fontFamily: "Vazirmatn_400Regular",
     fontSize: 13,
-    color: "#745600",
+    color: "#827553",
     textAlign: "right",
     marginTop: 7,
   },
 
   shortfallCard: {
-    backgroundColor: "#fce7e7",
-    borderRadius: 18,
-    padding: 20,
+    backgroundColor: "#FFFFFF",
+    borderColor: "#E8EBE6",
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 16,
     marginBottom: 18,
   },
+
   shortfallTitle: {
-    color: "#ad1818",
+    fontFamily: "Vazirmatn_700Bold",
+    color: "#A65F63",
     fontSize: 17,
     fontWeight: "700",
   },
+
   shortfallDescription: {
-    color: "#7f1d1d",
+    fontFamily: "Vazirmatn_400Regular",
+    color: "#626B65",
     fontSize: 13,
     lineHeight: 24,
     textAlign: "right",
     marginTop: 8,
   },
+
   shortfallRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     flexWrap: "wrap",
     borderTopWidth: 1,
-    borderTopColor: "#eacaca",
+    borderTopColor: "#E8DCDC",
     marginTop: 12,
     paddingTop: 8,
   },
+
   shortfallAmount: {
-    color: "#ad1818",
+    fontFamily: "Vazirmatn_700Bold",
+    color: "#A65F63",
     fontSize: 17,
     fontWeight: "700",
   },
 
   autoCard: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 20,
-    marginBottom: 18,
-    elevation: 2,
+    backgroundColor: "#FFFFFF",
+    borderColor: "#E8EBE6",
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
   },
 
   autoRow: {
@@ -869,38 +1013,43 @@ const styles = StyleSheet.create({
   },
 
   autoTitle: {
+    fontFamily: "Vazirmatn_700Bold",
     fontSize: 18,
     fontWeight: "700",
-    color: "#172126",
+    color: "#343D38",
     textAlign: "right",
   },
 
   autoStatus: {
+    fontFamily: "Vazirmatn_400Regular",
     fontSize: 13,
-    color: "#6b7280",
+    color: "#858D87",
     textAlign: "right",
     marginTop: 5,
   },
 
   autoDescription: {
+    fontFamily: "Vazirmatn_400Regular",
     fontSize: 13,
-    color: "#6b7280",
+    color: "#858D87",
     textAlign: "right",
     marginTop: 16,
     lineHeight: 23,
   },
 
   weekCard: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 18,
-    elevation: 2,
+    backgroundColor: "#FFFFFF",
+    borderColor: "#E8EBE6",
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 16,
   },
 
   weekTitle: {
+    fontFamily: "Vazirmatn_700Bold",
     fontSize: 17,
     fontWeight: "700",
-    color: "#172126",
+    color: "#343D38",
   },
 
   daysRow: {
@@ -918,19 +1067,20 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "#f0f0f0",
+    backgroundColor: "#EEF2EE",
     alignItems: "center",
     justifyContent: "center",
   },
 
   selectedDay: {
-    backgroundColor: "#07966c",
+    backgroundColor: "#438A70",
   },
 
   dayLetter: {
+    fontFamily: "Vazirmatn_700Bold",
     fontSize: 14,
     fontWeight: "700",
-    color: "#6b7280",
+    color: "#858D87",
   },
 
   selectedDayText: {
@@ -938,21 +1088,25 @@ const styles = StyleSheet.create({
   },
 
   dayName: {
+    fontFamily: "Vazirmatn_400Regular",
     fontSize: 9,
-    color: "#6b7280",
+    color: "#858D87",
     marginTop: 8,
   },
 
   weekDescription: {
+    fontFamily: "Vazirmatn_400Regular",
     fontSize: 13,
-    color: "#6b7280",
+    color: "#858D87",
     textAlign: "right",
     marginTop: 20,
     lineHeight: 22,
   },
 
   errorBox: {
-    backgroundColor: "#fce7e7",
+    backgroundColor: "#F8EEEE",
+    borderColor: "#F0DDDE",
+    borderWidth: 1,
     borderRadius: 12,
     padding: 14,
     marginBottom: 15,
@@ -962,9 +1116,10 @@ const styles = StyleSheet.create({
   },
 
   errorText: {
+    fontFamily: "Vazirmatn_400Regular",
     flex: 1,
     fontSize: 14,
-    color: "#ad1818",
+    color: "#A65F63",
     textAlign: "right",
   },
 });

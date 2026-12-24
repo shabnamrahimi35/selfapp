@@ -210,7 +210,7 @@ export default function SettingsScreen() {
         <TouchableOpacity
           style={styles.card}
           activeOpacity={0.8}
-          onPress={() => comingSoon("اعلان‌ها")}
+          onPress={() => router.push("/notifications")}
         >
           <Ionicons name="notifications-outline" size={32} color="#172126" />
 

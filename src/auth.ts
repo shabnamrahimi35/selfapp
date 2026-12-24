@@ -1,30 +1,59 @@
+
 import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
+
+async function getItem(key: string) {
+  if (Platform.OS === "web") {
+    return localStorage.getItem(key);
+  }
+
+  return SecureStore.getItemAsync(key);
+}
+
+async function setItem(key: string, value: string) {
+  if (Platform.OS === "web") {
+    localStorage.setItem(key, value);
+    return;
+  }
+
+  await SecureStore.setItemAsync(key, value);
+}
+
+async function removeItem(key: string) {
+  if (Platform.OS === "web") {
+    localStorage.removeItem(key);
+    return;
+  }
+
+  await SecureStore.deleteItemAsync(key);
+}
 
 export async function saveLogin(token: string, username: string) {
-  await SecureStore.setItemAsync("token", token);
-  await SecureStore.setItemAsync("username", username);
+  await setItem("token", token);
+  await setItem("username", username);
 }
 
 export async function getToken() {
-  return SecureStore.getItemAsync("token");
+  return getItem("token");
 }
 
 export async function getUsername() {
-  return SecureStore.getItemAsync("username");
+  return getItem("username");
 }
 
 export async function clearLogin() {
-  await SecureStore.deleteItemAsync("token");
-  await SecureStore.deleteItemAsync("username");
+  await removeItem("token");
+  await removeItem("username");
 }
 
 export async function hasSeenWelcome() {
-  return (await SecureStore.getItemAsync("seenWelcome")) === "1";
+  return (await getItem("seenWelcome")) === "1";
 }
 
 export async function setSeenWelcome() {
-  await SecureStore.setItemAsync("seenWelcome", "1");
+  await setItem("seenWelcome", "1");
 }
+
 export async function resetWelcomeForTest() {
-  await SecureStore.deleteItemAsync("seenWelcome");
+  await removeItem("seenWelcome");
 }
