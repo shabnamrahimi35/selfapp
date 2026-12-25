@@ -1,10 +1,11 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react-native";
+import { StatusBar } from "expo-status-bar";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Modal,
+  BackHandler,
   StyleSheet,
   Text,
   TextInput,
@@ -13,6 +14,7 @@ import {
 } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { clearLogin, getToken, saveLogin } from "../auth";
 import { API_URL } from "../config";
 
@@ -38,19 +40,21 @@ const empty: Account = {
   phone_number: "",
 };
 
-export default function UserProfile({ onBack }: { onBack: () => void }) {
+export default function UserProfile({
+  onBack,
+  mode = "info",
+}: {
+  onBack: () => void;
+  mode?: "info" | "password";
+}) {
   const router = useRouter();
   const [account, setAccount] = useState<Account>(empty);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [section, setSection] = useState(0);
-  const [sheet, setSheet] = useState(false);
+  const loadId = useRef(0);
   const [passwords, setPasswords] = useState(["", "", ""]);
   const [visible, setVisible] = useState([false, false, false]);
-  const scroll = useRef<KeyboardAwareScrollView>(null);
-  const passwordY = useRef(0);
-  const deleteY = useRef(0);
 
   async function request(path: string, method = "GET", body?: object) {
     const token = await getToken();
@@ -96,18 +100,24 @@ export default function UserProfile({ onBack }: { onBack: () => void }) {
     });
   }
   async function load() {
+    const id = ++loadId.current;
     setLoading(true);
     setError("");
     try {
-      apply(await request("account"));
+      const data = await request("account");
+      if (id === loadId.current) apply(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "خطای ارتباط");
+      if (id === loadId.current)
+        setError(e instanceof Error ? e.message : "خطای ارتباط");
     } finally {
-      setLoading(false);
+      if (id === loadId.current) setLoading(false);
     }
   }
   useEffect(() => {
     void load();
+    return () => {
+      loadId.current += 1;
+    };
   }, []);
   async function save() {
     setBusy(true);
@@ -149,6 +159,7 @@ export default function UserProfile({ onBack }: { onBack: () => void }) {
       }
       setPasswords(["", "", ""]);
       setVisible([false, false, false]);
+      onBack();
       Alert.alert("موفق", "رمز عبور تغییر کرد.");
     } catch (e) {
       Alert.alert(
@@ -159,31 +170,78 @@ export default function UserProfile({ onBack }: { onBack: () => void }) {
       setBusy(false);
     }
   }
-  function jump(i: number) {
-    setSection(i);
-    scroll.current?.scrollToPosition(
-      0,
-      i === 0 ? 0 : i === 1 ? passwordY.current : deleteY.current,
-      true,
-    );
-    if (i === 2) setSheet(true);
-  }
+
+  const closePage = useCallback(() => {
+    loadId.current += 1;
+    setLoading(false);
+    setError("");
+    setPasswords(["", "", ""]);
+    setVisible([false, false, false]);
+    onBack();
+  }, [onBack]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          if (!busy) closePage();
+          return true;
+        },
+      );
+      return () => subscription.remove();
+    }, [busy, closePage]),
+  );
+
   return (
     <SafeAreaView style={s.root} edges={["top"]}>
+      <StatusBar style="dark" />
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg width="100%" height="100%">
+          <Defs>
+            <RadialGradient id="profileTop" cx="0%" cy="7%" rx="78%" ry="42%">
+              <Stop offset="0%" stopColor="#F2FFF6" stopOpacity={1} />
+              <Stop offset="50%" stopColor="#F2FFF6" stopOpacity={1} />
+              <Stop offset="75%" stopColor="#F2FFF6" stopOpacity={0.65} />
+              <Stop offset="100%" stopColor="#F2FFF6" stopOpacity={0} />
+            </RadialGradient>
+            <RadialGradient
+              id="profileBottom"
+              cx="90%"
+              cy="90%"
+              rx="120%"
+              ry="42%"
+            >
+              <Stop offset="0%" stopColor="#F8F2E9" stopOpacity={1} />
+              <Stop offset="50%" stopColor="#F8F2E9" stopOpacity={1} />
+              <Stop offset="75%" stopColor="#F8F2E9" stopOpacity={0.65} />
+              <Stop offset="100%" stopColor="#F8F2E9" stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#profileTop)" />
+          <Rect width="100%" height="100%" fill="url(#profileBottom)" />
+        </Svg>
+      </View>
       <View style={s.header}>
-        <View style={{ width: 32 }} />
-        <Text style={s.title}>حساب کاربری</Text>
+        <View style={s.headerButton} />
+        <Text style={s.title}>
+          {mode === "password" ? "تغییر رمز عبور" : "حساب کاربری"}
+        </Text>
         <TouchableOpacity
-          onPress={onBack}
+          style={s.headerButton}
           disabled={busy}
+          onPress={closePage}
+          accessibilityRole="button"
           accessibilityLabel="بازگشت"
-        ></TouchableOpacity>
+        >
+          <ArrowRight size={24} color="#343D38" strokeWidth={2.5} />
+        </TouchableOpacity>
       </View>
       {loading ? (
         <ActivityIndicator
           style={{ marginTop: 40 }}
           size="large"
-          color="#07966c"
+          color="#12B886"
         />
       ) : error ? (
         <View style={s.content}>
@@ -192,47 +250,75 @@ export default function UserProfile({ onBack }: { onBack: () => void }) {
             <Text style={s.buttonText}>تلاش مجدد</Text>
           </TouchableOpacity>
         </View>
-      ) : (
-        <>
-          <View style={s.tabs}>
-            {["اطلاعات هویتی", "تغییر رمز", "حذف حساب"].map((label, i) => (
-              <TouchableOpacity
-                key={label}
-                disabled={busy}
-                onPress={() => jump(i)}
-                style={[s.tab, section === i && s.selected]}
-              >
-                <Text style={s.tabText}>{label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <KeyboardAwareScrollView
-            ref={scroll}
-            enableOnAndroid
-            extraScrollHeight={90}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={s.content}
-            showsVerticalScrollIndicator={false}
+      ) : mode === "password" ? (
+        <KeyboardAwareScrollView
+          key="password"
+          enableOnAndroid
+          extraScrollHeight={24}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={s.passwordContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <Text style={s.description}>
+            برای امنیت حساب کاربری، رمز عبور خود را تغییر دهید.
+          </Text>
+          {["رمز عبور فعلی", "رمز جدید", "تکرار رمز جدید"].map((label, i) => {
+            const VisibilityIcon = visible[i] ? EyeOff : Eye;
+            return (
+              <View key={label} style={s.passwordField}>
+                <Text style={s.label}>{label}</Text>
+                <View style={s.passwordBox}>
+                  <TouchableOpacity
+                    style={s.eye}
+                    accessibilityLabel={
+                      visible[i] ? "پنهان کردن رمز" : "نمایش رمز"
+                    }
+                    onPress={() =>
+                      setVisible((p) => p.map((v, j) => (j === i ? !v : v)))
+                    }
+                  >
+                    <VisibilityIcon size={22} color="#858D87" strokeWidth={2} />
+                  </TouchableOpacity>
+                  <TextInput
+                    style={s.passwordInput}
+                    value={passwords[i]}
+                    editable={!busy}
+                    secureTextEntry={!visible[i]}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    onChangeText={(value) =>
+                      setPasswords((p) =>
+                        p.map((v, j) => (j === i ? value : v)),
+                      )
+                    }
+                    accessibilityLabel={label}
+                  />
+                </View>
+              </View>
+            );
+          })}
+          <TouchableOpacity
+            disabled={busy}
+            style={[s.save, s.passwordSave, busy && s.disabled]}
+            onPress={changePassword}
           >
-            <View style={s.avatarCard}>
-              <View style={s.avatar}>
-                <Ionicons name="person-outline" size={44} color="#07966c" />
-              </View>
-              <View style={{ flex: 1, alignItems: "center" }}>
-                <TouchableOpacity
-                  style={s.photoButton}
-                  onPress={() =>
-                    Alert.alert(
-                      "تغییر عکس",
-                      "این قابلیت هنوز در سرور فعال نیست.",
-                    )
-                  }
-                >
-                  <Text style={s.greenText}>تغییر عکس</Text>
-                </TouchableOpacity>
-                <Text style={s.note}>هنوز فعال نیست</Text>
-              </View>
-            </View>
+            {busy ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={s.buttonText}>تغییر رمز</Text>
+            )}
+          </TouchableOpacity>
+        </KeyboardAwareScrollView>
+      ) : (
+        <KeyboardAwareScrollView
+          key="info"
+          enableOnAndroid
+          extraScrollHeight={24}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={s.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={s.formCard}>
             {fields.map(([key, label]) => (
               <View key={key} style={s.field}>
                 <Text style={s.label}>{label}</Text>
@@ -240,12 +326,14 @@ export default function UserProfile({ onBack }: { onBack: () => void }) {
                   style={[
                     s.input,
                     key === "username" && s.readonly,
-                    (key === "email" || key === "phone_number") && {
-                      textAlign: "left",
-                    },
+                    (key === "username" ||
+                      key === "email" ||
+                      key === "phone_number") &&
+                      s.ltrInput,
                   ]}
                   value={account[key]}
                   editable={!busy && key !== "username"}
+                  accessibilityLabel={label}
                   autoCapitalize="none"
                   keyboardType={
                     key === "email"
@@ -259,7 +347,7 @@ export default function UserProfile({ onBack }: { onBack: () => void }) {
                   }
                 />
                 {key === "username" && (
-                  <Text style={s.note}>نام کاربری قابل تغییر نیست.</Text>
+                  <Text style={s.smallNote}>نام کاربری قابل تغییر نیست.</Text>
                 )}
               </View>
             ))}
@@ -268,276 +356,142 @@ export default function UserProfile({ onBack }: { onBack: () => void }) {
               style={[s.save, busy && s.disabled]}
               onPress={save}
             >
-              <Text style={s.buttonText}>
-                {busy ? "لطفاً صبر کنید..." : "ذخیره اطلاعات"}
-              </Text>
-            </TouchableOpacity>
-            <View
-              style={s.passwordSection}
-              onLayout={(e) => {
-                passwordY.current = e.nativeEvent.layout.y;
-              }}
-            >
-              <Text style={s.heading}>تغییر رمز عبور اپ</Text>
-              {["رمز فعلی", "رمز جدید", "تکرار رمز جدید"].map((label, i) => (
-                <View key={label} style={s.passwordBox}>
-                  <TextInput
-                    style={s.passwordInput}
-                    placeholder={label}
-                    placeholderTextColor="#858585"
-                    value={passwords[i]}
-                    editable={!busy}
-                    secureTextEntry={!visible[i]}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    onChangeText={(value) =>
-                      setPasswords((p) =>
-                        p.map((v, j) => (j === i ? value : v)),
-                      )
-                    }
-                  />
-                  <TouchableOpacity
-                    onPress={() =>
-                      setVisible((p) => p.map((v, j) => (j === i ? !v : v)))
-                    }
-                  >
-                    <Ionicons
-                      name={visible[i] ? "eye-off-outline" : "eye-outline"}
-                      size={22}
-                      color="#777"
-                    />
-                  </TouchableOpacity>
-                </View>
-              ))}
-              <TouchableOpacity
-                disabled={busy}
-                style={[s.outline, busy && s.disabled]}
-                onPress={changePassword}
-              >
-                <Text style={s.greenText}>تغییر رمز</Text>
-              </TouchableOpacity>
-            </View>
-            <View
-              onLayout={(e) => {
-                deleteY.current = e.nativeEvent.layout.y;
-              }}
-            >
-              <TouchableOpacity
-                disabled={busy}
-                style={s.delete}
-                onPress={() => {
-                  setSection(2);
-                  setSheet(true);
-                }}
-              >
-                <Text style={s.redText}>حذف حساب</Text>
-              </TouchableOpacity>
-            </View>
-          </KeyboardAwareScrollView>
-        </>
-      )}
-      <Modal
-        visible={sheet}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setSheet(false)}
-      >
-        <View style={s.overlay}>
-          <View style={s.sheet}>
-            <View style={s.handle} />
-            <View style={s.warning}>
-              <Ionicons name="warning-outline" size={34} color="#ad1818" />
-            </View>
-            <Text style={s.title}>حذف حساب؟</Text>
-            <Text style={s.message}>
-              حذف حساب کاربری هنوز در سرور فعال نشده است. در حال حاضر هیچ
-              اطلاعاتی حذف نمی‌شود.
-            </Text>
-            <TouchableOpacity disabled style={[s.redButton, s.disabled]}>
-              <Text style={s.whiteText}>حذف حساب</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.outline} onPress={() => setSheet(false)}>
-              <Text style={s.greenText}>انصراف</Text>
+              {busy ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={s.buttonText}>ذخیره اطلاعات</Text>
+              )}
             </TouchableOpacity>
           </View>
-        </View>
-      </Modal>
+        </KeyboardAwareScrollView>
+      )}
     </SafeAreaView>
   );
 }
+
+const regular = "Vazirmatn_400Regular";
+const medium = "Vazirmatn_500Medium";
+const semi = "Vazirmatn_600SemiBold";
+const bold = "Vazirmatn_700Bold";
+
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#faf7ed" },
+  root: { flex: 1, backgroundColor: "#FFFFFF" },
   header: {
-    height: 85,
-    backgroundColor: "#fff",
+    height: 64,
+    paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
+    direction: "ltr",
   },
-  title: { fontSize: 22, fontWeight: "700", color: "#172126" },
-  tabs: {
-    flexDirection: "row-reverse",
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 24,
+  headerButton: {
+    width: 40,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  tab: {
+  title: {
     flex: 1,
-    minHeight: 50,
-    backgroundColor: "#fff",
-    borderRadius: 18,
+    fontFamily: bold,
+    fontSize: 18,
+    color: "#343D38",
+    textAlign: "center",
+  },
+  content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, gap: 12 },
+  formCard: {
+    padding: 12,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    borderColor: "#E8EBE6",
     borderWidth: 1,
-    borderColor: "#eee",
-    alignItems: "center",
-    justifyContent: "center",
-    elevation: 3,
   },
-  selected: { borderColor: "#c7a338", backgroundColor: "#faf5e5" },
-  tabText: { fontSize: 13, color: "#172126" },
-  content: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 36 },
-  avatarCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    elevation: 3,
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    padding: 20,
-    minHeight: 165,
-    marginBottom: 30,
-    gap: 12,
+  field: { marginBottom: 9 },
+  label: {
+    fontFamily: medium,
+    fontSize: 12,
+    color: "#626B65",
+    textAlign: "right",
+    marginBottom: 4,
   },
-  avatar: {
-    width: 94,
-    height: 94,
-    borderRadius: 47,
-    borderWidth: 1,
-    borderColor: "#c7a338",
-    backgroundColor: "#e5f4e9",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  photoButton: {
-    borderWidth: 2,
-    borderColor: "#07966c",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  field: { marginBottom: 18 },
-  label: { fontSize: 16, color: "#777", textAlign: "right", marginBottom: 10 },
   input: {
-    height: 65,
+    height: 40,
     borderWidth: 1,
-    borderColor: "#c7a338",
-    backgroundColor: "#fff",
+    borderColor: "#E8EBE6",
     borderRadius: 10,
-    paddingHorizontal: 20,
-    fontSize: 18,
-    color: "#172126",
+    paddingHorizontal: 12,
+    paddingVertical: 0,
+    fontFamily: regular,
+    fontSize: 13,
+    textAlign: "right",
+    color: "#343D38",
+    backgroundColor: "#FFFFFF",
+  },
+  ltrInput: { textAlign: "left", writingDirection: "ltr" },
+  readonly: { backgroundColor: "#F5F8F5" },
+  smallNote: {
+    fontFamily: regular,
+    fontSize: 10,
+    color: "#626B65",
+    textAlign: "right",
+    marginTop: 2,
+  },
+  note: {
+    fontFamily: regular,
+    fontSize: 12,
+    color: "#626B65",
     textAlign: "right",
   },
-  readonly: { backgroundColor: "#f5f5f5" },
-  note: { fontSize: 12, color: "#777", textAlign: "right", marginTop: 8 },
   save: {
-    backgroundColor: "#10b981",
+    minHeight: 44,
+    backgroundColor: "#12B886",
     borderRadius: 12,
-    minHeight: 65,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 15,
+    paddingHorizontal: 12,
+    marginTop: 4,
   },
-  buttonText: { fontSize: 20, fontWeight: "600", color: "#172126" },
-  passwordSection: { marginTop: 50 },
-  heading: {
-    fontSize: 18,
-    fontWeight: "700",
-    textAlign: "right",
-    marginBottom: 20,
-    color: "#172126",
+  buttonText: {
+    fontFamily: semi,
+    fontSize: 14,
+    color: "#FFFFFF",
+    textAlign: "center",
   },
+  disabled: { opacity: 0.5 },
+  passwordContent: { paddingHorizontal: 32, paddingTop: 22, paddingBottom: 32 },
+  description: {
+    fontFamily: regular,
+    color: "#626B65",
+    fontSize: 12,
+    textAlign: "center",
+    lineHeight: 22,
+    marginBottom: 48,
+  },
+  passwordField: { marginBottom: 24 },
   passwordBox: {
-    flexDirection: "row-reverse",
+    flexDirection: "row",
+    direction: "ltr",
     alignItems: "center",
-    backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: "#c7a338",
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    minHeight: 65,
-    marginBottom: 16,
+    borderColor: "#E8EBE6",
+    borderRadius: 12,
+    minHeight: 48,
+    backgroundColor: "#FFFFFF",
   },
   passwordInput: {
     flex: 1,
+    minHeight: 48,
+    fontFamily: regular,
+    color: "#343D38",
+    fontSize: 14,
     textAlign: "right",
-    fontSize: 16,
-    color: "#172126",
-    paddingVertical: 16,
-    paddingHorizontal: 8,
+    paddingRight: 12,
+    paddingVertical: 0,
   },
-  outline: {
-    borderWidth: 2,
-    borderColor: "#07966c",
-    borderRadius: 12,
-    backgroundColor: "#fff",
-    minHeight: 62,
+  eye: {
+    width: 44,
+    height: 48,
     alignItems: "center",
     justifyContent: "center",
   },
-  greenText: { color: "#07966c", fontWeight: "700", fontSize: 18 },
-  delete: {
-    marginTop: 48,
-    minHeight: 65,
-    backgroundColor: "#fce7e7",
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    elevation: 3,
-  },
-  redText: { color: "#ad1818", fontSize: 20, fontWeight: "700" },
-  disabled: { opacity: 0.45 },
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.25)",
-    justifyContent: "flex-end",
-  },
-  sheet: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    padding: 30,
-    paddingBottom: 45,
-    gap: 24,
-    alignItems: "stretch",
-  },
-  handle: {
-    width: 48,
-    height: 6,
-    borderRadius: 4,
-    backgroundColor: "#ddd",
-    alignSelf: "center",
-  },
-  warning: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: "#fce7e7",
-    alignItems: "center",
-    justifyContent: "center",
-    alignSelf: "center",
-  },
-  message: {
-    textAlign: "center",
-    fontSize: 16,
-    lineHeight: 28,
-    color: "#172126",
-  },
-  redButton: {
-    backgroundColor: "#c9000b",
-    borderRadius: 15,
-    minHeight: 65,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  whiteText: { color: "#fff", fontSize: 20, fontWeight: "700" },
+  passwordSave: { marginTop: 12, minHeight: 48 },
 });

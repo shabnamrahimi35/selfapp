@@ -1,5 +1,12 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import {
+  Bell,
+  ChevronLeft,
+  CreditCard,
+  RefreshCw,
+  TriangleAlert,
+} from "lucide-react-native";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -11,6 +18,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { clearLogin, getToken, getUsername } from "../../auth";
@@ -52,6 +60,7 @@ export default function HomeScreen() {
   // اطلاعات کاربر
 
   const [username, setUsername] = useState("");
+  const [firstName, setFirstName] = useState("");
 
   // وضعیت اتصال به سلف
 
@@ -119,6 +128,7 @@ export default function HomeScreen() {
       if (previousUsername.current !== savedUsername) {
         clearAccountData();
         setConnected(null);
+        setFirstName("");
         setSlots([]);
         setScheduleReady(false);
         setAutoReserve(false);
@@ -126,6 +136,20 @@ export default function HomeScreen() {
       }
       setUsername(savedUsername || "");
       const headers = { Authorization: `Token ${token}` };
+      // نام واقعی کاربر، بدون وابسته کردن بارگذاری رزروها به درخواست حساب.
+      void (async () => {
+        try {
+          const response = await fetch(`${API_URL}/api/auth/me/`, { headers });
+          if (!response.ok) return;
+          const data = await response.json();
+          if (current())
+            setFirstName(
+              typeof data.first_name === "string" ? data.first_name.trim() : "",
+            );
+        } catch {
+          /* نمایش نام کاربری به عنوان جایگزین */
+        }
+      })();
       const get = async (path: string) => {
         const response = await fetch(`${API_URL}/api/self/${path}/`, {
           headers,
@@ -413,197 +437,196 @@ export default function HomeScreen() {
     }
   };
 
-  // تبدیل موجودی ریال به تومان
-
+  // موجودی با واحد ریال، مطابق طرح صفحه اصلی.
   const formattedBalance =
     balance !== null
-      ? (balance / 10).toLocaleString("fa-IR", { maximumFractionDigits: 1 })
-      : "نامشخص";
-
-  // مرتب‌سازی رزروهای ثبت‌شده
+      ? balance.toLocaleString("fa-IR", { maximumFractionDigits: 0 })
+      : "ـــــ";
 
   const sortedReservations = [...reservations].sort(
     (a, b) => a.date.localeCompare(b.date) || a.meal_id - b.meal_id,
   );
-
   const firstReservation = sortedReservations[0];
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
+      <StatusBar style="dark" />
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg width="100%" height="100%">
+          <Defs>
+            <RadialGradient id="homeTop" cx="0%" cy="7%" rx="78%" ry="42%">
+              <Stop offset="0%" stopColor="#F2FFF6" stopOpacity={1} />
+              <Stop offset="50%" stopColor="#F2FFF6" stopOpacity={1} />
+              <Stop offset="75%" stopColor="#F2FFF6" stopOpacity={0.65} />
+              <Stop offset="100%" stopColor="#F2FFF6" stopOpacity={0} />
+            </RadialGradient>
+            <RadialGradient
+              id="homeBottom"
+              cx="90%"
+              cy="90%"
+              rx="120%"
+              ry="42%"
+            >
+              <Stop offset="0%" stopColor="#F8F2E9" stopOpacity={1} />
+              <Stop offset="50%" stopColor="#F8F2E9" stopOpacity={1} />
+              <Stop offset="75%" stopColor="#F8F2E9" stopOpacity={0.65} />
+              <Stop offset="100%" stopColor="#F8F2E9" stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#homeTop)" />
+          <Rect width="100%" height="100%" fill="url(#homeBottom)" />
+        </Svg>
+      </View>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* اطلاعات کاربر */}
-
         <View style={styles.header}>
-          <View style={styles.headerActions}>
-            {/* آیکون اعلان‌ها */}
-
-            <TouchableOpacity
-              style={styles.headerIconButton}
-              onPress={() => router.push("/(tabs)/notifications")}
-              activeOpacity={0.7}
-              accessibilityLabel={`اعلان‌ها، ${unreadCount.toLocaleString("fa-IR")} خوانده‌نشده`}
-            >
-              <View style={{ position: "relative" }}>
-                <Ionicons
-                  name="notifications-outline"
-                  size={24}
-                  color="#438A70"
-                />
-
-                {unreadCount > 0 && (
-                  <View pointerEvents="none" style={styles.notificationBadge}>
-                    <Text style={styles.notificationBadgeText}>
-                      {unreadCount > 99
-                        ? "+۹۹"
-                        : unreadCount.toLocaleString("fa-IR")}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </TouchableOpacity>
-
-            {/* آیکون پروفایل */}
-
-            <View style={styles.avatar}>
-              <Ionicons name="person-outline" size={28} color="#438A70" />
+          <TouchableOpacity
+            style={styles.headerIconButton}
+            onPress={() => router.push("/(tabs)/notifications")}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`اعلان‌ها، ${unreadCount.toLocaleString("fa-IR")} خوانده‌نشده`}
+          >
+            <View style={{ position: "relative" }}>
+              <Bell size={25} color="#343D38" strokeWidth={1.8} />
+              {unreadCount > 0 && (
+                <View pointerEvents="none" style={styles.notificationBadge}>
+                  <Text style={styles.notificationBadgeText}>
+                    {unreadCount > 99
+                      ? "+۹۹"
+                      : unreadCount.toLocaleString("fa-IR")}
+                  </Text>
+                </View>
+              )}
             </View>
-          </View>
-
+          </TouchableOpacity>
           <View style={styles.headerText}>
             <Text style={styles.greeting}>
-              سلام، {username || "کاربر"} عزیز
+              سلام {firstName || username || "کاربر"}
             </Text>
-
-            <Text style={styles.welcome}>به سلف اپ خوش آمدی</Text>
+            {!!firstName && !!username && (
+              <Text style={styles.username}>{username}</Text>
+            )}
           </View>
         </View>
 
-        {/* نمایش وضعیت بارگذاری */}
-
-        {loading && !scheduleReady && (
-          <ActivityIndicator
-            size="small"
-            color="#438A70"
-            style={{ marginBottom: 15 }}
-          />
-        )}
-
-        {/* نمایش خطا */}
-
-        {error !== "" && (
+        {!!error && (
           <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{error}</Text>
-
-            <TouchableOpacity onPress={fetchHomeData}>
-              <Ionicons name="refresh-outline" size={24} color="#A65F63" />
+            <TouchableOpacity
+              onPress={fetchHomeData}
+              accessibilityRole="button"
+              accessibilityLabel="تلاش مجدد"
+            >
+              <RefreshCw size={22} color="#A65F63" />
             </TouchableOpacity>
+            <Text style={styles.errorText}>{error}</Text>
           </View>
         )}
 
-        {/* کارت رزرو غذا */}
-
-        <View style={styles.reservationCard}>
-          <View style={styles.cardHeading}>
-            <Text style={styles.reservationTitle}>نزدیک‌ترین رزرو</Text>
-
-            <Ionicons name="restaurant-outline" size={24} color="#438A70" />
+        {connected === null ? (
+          <View style={styles.pendingCard}>
+            {loading ? (
+              <ActivityIndicator color="#12B886" />
+            ) : (
+              <Text style={styles.noDataText}>وضعیت اتصال در دسترس نیست.</Text>
+            )}
+            {loading && (
+              <Text style={styles.noDataText}>در حال دریافت اطلاعات...</Text>
+            )}
           </View>
-
-          {firstReservation ? (
-            <>
-              <Text style={styles.foodName}>{firstReservation.food_name}</Text>
-
-              <Text style={styles.reservationDetails}>
-                {firstReservation.day_title} - {firstReservation.date}
-              </Text>
-
-              <Text style={styles.reservationDetails}>
-                {firstReservation.meal_name} - {firstReservation.self_name}
-              </Text>
-            </>
-          ) : (
-            <Text style={styles.noReservation}>
-              {loading && !reservationsReady
-                ? "در حال دریافت اطلاعات..."
-                : connected === false
-                  ? "برای مشاهده رزروها به سلف متصل شوید."
-                  : reservationsReady
-                    ? "در حال حاضر رزروی ثبت نشده است."
-                    : "اطلاعات رزرو در دسترس نیست."}
-            </Text>
-          )}
-
-          <TouchableOpacity
-            style={styles.reservationLink}
-            onPress={() => router.push("/(tabs)/reservations")}
-          >
-            <Text style={styles.reservationLinkText}>مشاهده رزروها</Text>
-
-            <Ionicons name="chevron-back" size={18} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
-
-        {/* کارت هشدار عدم اتصال */}
-
-        {connected === false && (
+        ) : connected === false ? (
           <View style={styles.connectionCard}>
-            <View style={styles.cardHeading}>
-              <Text style={styles.connectionTitle}>حساب سلف متصل نیست</Text>
-
-              <Ionicons name="alert-circle-outline" size={27} color="#A65F63" />
-            </View>
-
+            <Text style={styles.connectionTitle}>حساب سلف متصل نیست</Text>
             <Text style={styles.connectionDescription}>
-              برای استفاده از امکانات اپلیکیشن، حساب سلف دانشگاه خود را متصل
-              کنید.
+              بدون اتصال، رزرو خودکار انجام نمی‌شود.
             </Text>
-
             <TouchableOpacity
               style={styles.connectionButton}
               onPress={() => router.push("/university-account")}
+              accessibilityRole="button"
+              activeOpacity={0.8}
             >
               <Text style={styles.connectionButtonText}>اتصال به حساب سلف</Text>
             </TouchableOpacity>
           </View>
+        ) : (
+          <TouchableOpacity
+            style={styles.reservationCard}
+            onPress={() => router.push("/(tabs)/reservations")}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="مشاهده رزروها"
+          >
+            {firstReservation ? (
+              <>
+                <View style={styles.reservationTop}>
+                  <Text style={styles.reservationDate}>
+                    {firstReservation.day_title} - {firstReservation.meal_name}
+                  </Text>
+                  <Text style={styles.reservationTitle}>رزرو بعدی</Text>
+                </View>
+                <Text style={styles.foodName}>
+                  {firstReservation.food_name}
+                </Text>
+                <View style={styles.reservationBottom}>
+                  <ChevronLeft size={20} color="#064832" />
+                  <Text style={styles.reservationDetails}>
+                    {firstReservation.self_name}
+                  </Text>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={styles.reservationTitle}>
+                  {loading && !reservationsReady
+                    ? "در حال دریافت رزروها..."
+                    : reservationsReady
+                      ? "هنوز رزروی ندارید"
+                      : "اطلاعات رزرو در دسترس نیست"}
+                </Text>
+                <View style={styles.reservationDivider} />
+                <Text style={styles.noReservation}>
+                  {reservationsReady
+                    ? "رزروهای ثبت‌شده پس از دریافت از سامانه سلف اینجا نمایش داده می‌شوند."
+                    : loading
+                      ? "لطفاً کمی صبر کنید."
+                      : "برای بررسی دوباره، صفحه رزروها را باز کنید."}
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
         )}
 
-        {/* کارت موجودی کیف پول */}
-
         <View style={styles.walletCard}>
-          <View style={styles.cardHeading}>
-            <Text style={styles.walletTitle}>موجودی کیف پول</Text>
-
-            <Ionicons name="wallet-outline" size={24} color="#827553" />
+          <CreditCard size={26} color="#827553" strokeWidth={1.8} />
+          <View style={styles.walletDetails}>
+            <Text style={styles.walletTitle}>اعتبار کیف پول</Text>
+            <View style={styles.balanceRow}>
+              <Text style={styles.currency}>ریال</Text>
+              <Text style={styles.balance}>{formattedBalance}</Text>
+            </View>
+            {(connected !== true || balance === null || loading) && (
+              <Text style={styles.walletDescription}>
+                {connected === false
+                  ? "برای دیدن اعتبار، حساب سلف را متصل کنید."
+                  : loading
+                    ? "در حال به‌روزرسانی..."
+                    : "موجودی در دسترس نیست."}
+              </Text>
+            )}
           </View>
-
-          <Text style={styles.balance}>
-            {balance !== null ? `${formattedBalance} تومان` : "نامشخص"}
-          </Text>
-
-          <Text style={styles.walletDescription}>
-            {connected === false
-              ? "ابتدا حساب سلف را متصل کنید."
-              : balance !== null
-                ? loading
-                  ? "آخرین موجودی؛ در حال به‌روزرسانی"
-                  : "اعتبار حساب سلف دانشگاه"
-                : "موجودی در دسترس نیست."}
-          </Text>
         </View>
-
-        {/* هشدار کمبود موجودی */}
 
         {connected === true && shortfall !== null && (
           <View style={styles.shortfallCard}>
-            <View style={styles.cardHeading}>
+            <View style={styles.shortfallHeading}>
               <Text style={styles.shortfallTitle}>کمبود موجودی</Text>
-              <Ionicons name="warning-outline" size={27} color="#A65F63" />
+              <TriangleAlert size={23} color="#A65F63" />
             </View>
             <Text style={styles.shortfallDescription}>
-              موجودی شما برای رزرو غذاهای برنامه‌ریزی‌شده کافی نیست.
+              موجودی شما برای رزروهای برنامه‌ریزی‌شده کافی نیست.
             </Text>
             {estimateRange !== "" && (
               <Text style={styles.shortfallDescription}>
@@ -612,105 +635,67 @@ export default function HomeScreen() {
             )}
             {estimatePending && (
               <Text style={styles.shortfallDescription}>
-                برآورد قبلی؛ در حال به‌روزرسانی...
+                در حال به‌روزرسانی برآورد...
               </Text>
             )}
             <View style={styles.shortfallRow}>
               <Text style={styles.shortfallAmount}>
-                {(shortfall / 10).toLocaleString("fa-IR", {
-                  maximumFractionDigits: 1,
+                {shortfall.toLocaleString("fa-IR", {
+                  maximumFractionDigits: 0,
                 })}{" "}
-                تومان
+                ریال
               </Text>
-              <Text style={styles.shortfallDescription}>مبلغ کسری موجودی:</Text>
+              <Text style={styles.shortfallDescription}>کسری موجودی:</Text>
             </View>
           </View>
         )}
-
         {connected === true && estimateError && (
-          <Text style={styles.weekDescription}>
-            برآورد هزینه فعلاً در دسترس نیست.
-          </Text>
+          <Text style={styles.note}>برآورد هزینه فعلاً در دسترس نیست.</Text>
         )}
-
-        {/* کارت رزرو خودکار */}
 
         <View style={styles.autoCard}>
-          <View style={styles.autoRow}>
-            {updating ? (
-              <ActivityIndicator color="#438A70" />
-            ) : (
-              <Switch
-                value={autoReserve && connected === true}
-                onValueChange={handleAutoReserve}
-                disabled={loading || updating || !scheduleReady}
-                trackColor={{
-                  false: "#DDE3DE",
-                  true: "#438A70",
-                }}
-                thumbColor="#FFFFFF"
-              />
-            )}
-
-            <View style={styles.autoTextBox}>
-              <Text style={styles.autoTitle}>رزرو خودکار</Text>
-
-              <Text style={styles.autoStatus}>
-                {!scheduleReady || connected === null
-                  ? "وضعیت نامشخص"
-                  : autoReserve && connected
-                    ? "فعال است"
-                    : "غیرفعال است"}
-              </Text>
-            </View>
-
-            <Ionicons name="time-outline" size={26} color="#438A70" />
-          </View>
-
-          <Text style={styles.autoDescription}>
-            رزرو غذا بر اساس برنامه و ترجیحات غذایی شما
-          </Text>
+          {updating ? (
+            <ActivityIndicator color="#12B886" />
+          ) : (
+            <Switch
+              value={autoReserve && connected === true}
+              onValueChange={handleAutoReserve}
+              disabled={loading || updating || !scheduleReady}
+              accessibilityLabel="رزرو خودکار"
+              trackColor={{ false: "#DDE3DE", true: "#12B886" }}
+              thumbColor="#FFFFFF"
+            />
+          )}
+          <Text style={styles.autoTitle}>رزرو خودکار</Text>
         </View>
 
-        {/* برنامه هفتگی */}
-
         <View style={styles.weekCard}>
-          <View style={styles.cardHeading}>
-            <Text style={styles.weekTitle}>برنامه هفتگی رزرو</Text>
-
-            <Ionicons name="calendar-outline" size={24} color="#438A70" />
-          </View>
-
+          <Text style={styles.weekTitle}>این هفته</Text>
           <View style={styles.daysRow}>
             {DAYS.map((day, index) => {
-              const selected = slots.some((slot) => slot.day_of_week === index);
-
+              const selected =
+                scheduleReady &&
+                slots.some((slot) => slot.day_of_week === index);
               return (
-                <View key={day} style={styles.dayItem}>
+                <View
+                  key={day}
+                  style={styles.dayItem}
+                  accessible
+                  accessibilityLabel={`${day}، ${!scheduleReady ? "نامشخص" : selected ? "وعده برنامه‌ریزی شده" : "بدون برنامه"}`}
+                >
+                  <Text style={styles.dayName}>{day}</Text>
                   <View
                     style={[styles.dayCircle, selected && styles.selectedDay]}
-                  >
-                    <Text
-                      style={[
-                        styles.dayLetter,
-                        selected && styles.selectedDayText,
-                      ]}
-                    >
-                      {day.charAt(0)}
-                    </Text>
-                  </View>
-
-                  <Text style={styles.dayName}>{day}</Text>
+                  />
                 </View>
               );
             })}
           </View>
-
           <Text style={styles.weekDescription}>
             {!scheduleReady
               ? "اطلاعات برنامه در دسترس نیست."
               : slots.length > 0
-                ? `${slots.length.toLocaleString("fa-IR")} وعده در برنامه انتخاب شده است.`
+                ? `${slots.length.toLocaleString("fa-IR")} وعده در برنامه هفتگی انتخاب شده است.`
                 : "هنوز وعده‌ای در برنامه رزرو انتخاب نشده است."}
           </Text>
         </View>
@@ -719,407 +704,326 @@ export default function HomeScreen() {
   );
 }
 
-// استایل‌های صفحه خانه
+const regular = "Vazirmatn_400Regular";
+const medium = "Vazirmatn_500Medium";
+const semi = "Vazirmatn_600SemiBold";
+const bold = "Vazirmatn_700Bold";
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F5F8F5",
-  },
-
+  container: { flex: 1, backgroundColor: "#FFFFFF", overflow: "hidden" },
   content: {
+    flexGrow: 1,
     paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 30,
+    paddingTop: 26,
+    paddingBottom: 26,
+    gap: 20,
   },
-
   header: {
     flexDirection: "row",
+    direction: "ltr",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 14,
-    marginBottom: 26,
+    gap: 16,
+    minHeight: 76,
+    marginBottom: 18,
   },
-
-  headerActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-
   headerIconButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E8EBE6",
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
   },
-
+  headerText: { flex: 1, gap: 4, paddingRight: 4 },
+  greeting: {
+    fontFamily: bold,
+    fontSize: 18,
+    color: "#343D38",
+    textAlign: "right",
+  },
+  username: {
+    fontFamily: regular,
+    fontSize: 12,
+    color: "#858D87",
+    textAlign: "right",
+    writingDirection: "ltr",
+  },
   notificationBadge: {
     position: "absolute",
     top: -6,
-    right: -7,
-    minWidth: 17,
-    height: 17,
-    borderRadius: 9,
-    backgroundColor: "#A65F63",
-    justifyContent: "center",
-    alignItems: "center",
+    right: -9,
+    minWidth: 18,
     paddingHorizontal: 3,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: "#B42332",
     borderWidth: 1,
     borderColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
   },
-
   notificationBadgeText: {
-    color: "#FFFFFF",
+    fontFamily: semi,
     fontSize: 10,
-    fontFamily: "Vazirmatn_600SemiBold",
-  },
-
-  headerText: {
-    flex: 1,
-  },
-
-  greeting: {
-    fontFamily: "Vazirmatn_700Bold",
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#343D38",
-    textAlign: "right",
-  },
-
-  welcome: {
-    fontFamily: "Vazirmatn_400Regular",
-    fontSize: 14,
-    color: "#858D87",
-    textAlign: "right",
-    marginTop: 5,
-  },
-
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "#E7F0EA",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  cardHeading: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    gap: 12,
-  },
-
-  reservationCard: {
-    backgroundColor: "#E7F0EA",
-    borderColor: "#DCE8DF",
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 18,
-    minHeight: 175,
-    marginBottom: 16,
-  },
-
-  reservationTitle: {
-    fontFamily: "Vazirmatn_700Bold",
-    color: "#343D38",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-
-  foodName: {
-    fontFamily: "Vazirmatn_700Bold",
-    color: "#343D38",
-    fontSize: 20,
-    fontWeight: "800",
-    textAlign: "right",
-    marginTop: 18,
-  },
-
-  reservationDetails: {
-    fontFamily: "Vazirmatn_400Regular",
-    color: "#626B65",
-    fontSize: 13,
-    textAlign: "right",
-    marginTop: 8,
-  },
-
-  noReservation: {
-    fontFamily: "Vazirmatn_400Regular",
-    color: "#626B65",
-    fontSize: 14,
-    textAlign: "right",
-    lineHeight: 26,
-    marginTop: 20,
-  },
-
-  reservationLink: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    justifyContent: "center",
-    alignSelf: "stretch",
-    gap: 5,
-    marginTop: 18,
-    minHeight: 44,
-    borderRadius: 12,
-    backgroundColor: "#438A70",
-  },
-
-  reservationLinkText: {
-    fontFamily: "Vazirmatn_600SemiBold",
     color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "600",
+    lineHeight: 14,
   },
-
-  connectionCard: {
+  pendingCard: {
     backgroundColor: "#FFFFFF",
     borderColor: "#E8EBE6",
     borderWidth: 1,
     borderRadius: 16,
+    minHeight: 104,
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
     padding: 16,
-    marginBottom: 18,
   },
-
-  connectionTitle: {
-    fontFamily: "Vazirmatn_700Bold",
-    color: "#A65F63",
-    fontSize: 17,
-    fontWeight: "700",
-  },
-
-  connectionDescription: {
-    fontFamily: "Vazirmatn_400Regular",
+  noDataText: {
+    fontFamily: regular,
+    fontSize: 12,
     color: "#626B65",
-    fontSize: 14,
-    lineHeight: 25,
-    textAlign: "right",
-    marginTop: 12,
+    textAlign: "center",
   },
-
+  connectionCard: {
+    borderRadius: 16,
+    backgroundColor: "#FCEBED",
+    padding: 16,
+    minHeight: 132,
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  connectionTitle: {
+    fontFamily: bold,
+    fontSize: 16,
+    color: "#A65F63",
+    textAlign: "right",
+  },
+  connectionDescription: {
+    fontFamily: regular,
+    fontSize: 12,
+    color: "#626B65",
+    lineHeight: 20,
+    textAlign: "right",
+  },
   connectionButton: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: "center",
-    marginTop: 16,
-  },
-
-  connectionButtonText: {
-    fontFamily: "Vazirmatn_700Bold",
-    color: "#A65F63",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-
-  walletCard: {
-    backgroundColor: "#FFFFFF",
-    borderColor: "#E8EBE6",
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-  },
-
-  walletTitle: {
-    fontFamily: "Vazirmatn_700Bold",
-    fontSize: 17,
-    fontWeight: "700",
-    color: "#827553",
-  },
-
-  balance: {
-    fontFamily: "Vazirmatn_700Bold",
-    fontSize: 26,
-    fontWeight: "800",
-    color: "#343D38",
-    textAlign: "right",
-    marginTop: 16,
-  },
-
-  walletDescription: {
-    fontFamily: "Vazirmatn_400Regular",
-    fontSize: 13,
-    color: "#827553",
-    textAlign: "right",
-    marginTop: 7,
-  },
-
-  shortfallCard: {
-    backgroundColor: "#FFFFFF",
-    borderColor: "#E8EBE6",
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 18,
-  },
-
-  shortfallTitle: {
-    fontFamily: "Vazirmatn_700Bold",
-    color: "#A65F63",
-    fontSize: 17,
-    fontWeight: "700",
-  },
-
-  shortfallDescription: {
-    fontFamily: "Vazirmatn_400Regular",
-    color: "#626B65",
-    fontSize: 13,
-    lineHeight: 24,
-    textAlign: "right",
-    marginTop: 8,
-  },
-
-  shortfallRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    flexWrap: "wrap",
-    borderTopWidth: 1,
-    borderTopColor: "#E8DCDC",
-    marginTop: 12,
-    paddingTop: 8,
-  },
-
-  shortfallAmount: {
-    fontFamily: "Vazirmatn_700Bold",
-    color: "#A65F63",
-    fontSize: 17,
-    fontWeight: "700",
-  },
-
-  autoCard: {
-    backgroundColor: "#FFFFFF",
-    borderColor: "#E8EBE6",
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-  },
-
-  autoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-
-  autoTextBox: {
-    flex: 1,
-  },
-
-  autoTitle: {
-    fontFamily: "Vazirmatn_700Bold",
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#343D38",
-    textAlign: "right",
-  },
-
-  autoStatus: {
-    fontFamily: "Vazirmatn_400Regular",
-    fontSize: 13,
-    color: "#858D87",
-    textAlign: "right",
-    marginTop: 5,
-  },
-
-  autoDescription: {
-    fontFamily: "Vazirmatn_400Regular",
-    fontSize: 13,
-    color: "#858D87",
-    textAlign: "right",
-    marginTop: 16,
-    lineHeight: 23,
-  },
-
-  weekCard: {
-    backgroundColor: "#FFFFFF",
-    borderColor: "#E8EBE6",
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 16,
-  },
-
-  weekTitle: {
-    fontFamily: "Vazirmatn_700Bold",
-    fontSize: 17,
-    fontWeight: "700",
-    color: "#343D38",
-  },
-
-  daysRow: {
-    flexDirection: "row-reverse",
-    justifyContent: "space-between",
-    marginTop: 24,
-  },
-
-  dayItem: {
-    flex: 1,
-    alignItems: "center",
-  },
-
-  dayCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "#EEF2EE",
+    borderColor: "#087F5B",
+    borderRadius: 20,
+    minHeight: 40,
     alignItems: "center",
     justifyContent: "center",
   },
-
-  selectedDay: {
-    backgroundColor: "#438A70",
+  connectionButtonText: { fontFamily: semi, fontSize: 12, color: "#087F5B" },
+  reservationCard: {
+    backgroundColor: "#12B886",
+    borderRadius: 16,
+    minHeight: 104,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    gap: 8,
+    justifyContent: "center",
   },
-
-  dayLetter: {
-    fontFamily: "Vazirmatn_700Bold",
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#858D87",
-  },
-
-  selectedDayText: {
-    color: "#ffffff",
-  },
-
-  dayName: {
-    fontFamily: "Vazirmatn_400Regular",
-    fontSize: 9,
-    color: "#858D87",
-    marginTop: 8,
-  },
-
-  weekDescription: {
-    fontFamily: "Vazirmatn_400Regular",
-    fontSize: 13,
-    color: "#858D87",
-    textAlign: "right",
-    marginTop: 20,
-    lineHeight: 22,
-  },
-
-  errorBox: {
-    backgroundColor: "#F8EEEE",
-    borderColor: "#F0DDDE",
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 15,
+  reservationTop: {
     flexDirection: "row",
+    direction: "ltr",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 10,
+    flexWrap: "wrap",
+  },
+  reservationTitle: {
+    fontFamily: bold,
+    fontSize: 15,
+    color: "#06382A",
+    textAlign: "right",
+  },
+  reservationDate: {
+    fontFamily: medium,
+    fontSize: 12,
+    color: "#064832",
+    textAlign: "right",
+  },
+  foodName: {
+    fontFamily: bold,
+    fontSize: 16,
+    color: "#06382A",
+    textAlign: "right",
+  },
+  reservationDetails: {
+    flex: 1,
+    fontFamily: semi,
+    fontSize: 14,
+    color: "#064832",
+    textAlign: "right",
+  },
+  reservationBottom: {
+    flexDirection: "row",
+    direction: "ltr",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  reservationDivider: {
+    borderTopWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "#087F5B",
+    width: "56%",
+    alignSelf: "flex-end",
+  },
+  noReservation: {
+    fontFamily: regular,
+    fontSize: 12,
+    lineHeight: 20,
+    textAlign: "right",
+    color: "#064832",
+  },
+  walletCard: {
+    backgroundColor: "#FAF1D8",
+    borderRadius: 16,
+    minHeight: 86,
+    padding: 16,
+    flexDirection: "row",
+    direction: "ltr",
+    alignItems: "center",
+    gap: 16,
+  },
+  walletDetails: { flex: 1, gap: 5 },
+  walletTitle: {
+    fontFamily: semi,
+    fontSize: 14,
+    color: "#51482E",
+    textAlign: "right",
+  },
+  balanceRow: {
+    flexDirection: "row",
+    direction: "ltr",
+    justifyContent: "flex-end",
     alignItems: "center",
     gap: 10,
   },
-
-  errorText: {
-    fontFamily: "Vazirmatn_400Regular",
-    flex: 1,
+  balance: {
+    fontFamily: bold,
+    fontSize: 20,
+    color: "#51482E",
+    textAlign: "right",
+  },
+  currency: { fontFamily: regular, fontSize: 14, color: "#51482E" },
+  walletDescription: {
+    fontFamily: regular,
+    fontSize: 11,
+    lineHeight: 18,
+    color: "#827553",
+    textAlign: "right",
+  },
+  shortfallCard: {
+    borderRadius: 16,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E8EBE6",
+    padding: 16,
+    gap: 6,
+  },
+  shortfallHeading: {
+    flexDirection: "row",
+    direction: "ltr",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    gap: 10,
+  },
+  shortfallTitle: {
+    fontFamily: semi,
     fontSize: 14,
     color: "#A65F63",
+    textAlign: "right",
+  },
+  shortfallDescription: {
+    fontFamily: regular,
+    fontSize: 12,
+    color: "#626B65",
+    lineHeight: 20,
+    textAlign: "right",
+  },
+  shortfallRow: {
+    flexDirection: "row",
+    direction: "ltr",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    marginTop: 8,
+  },
+  shortfallAmount: { fontFamily: bold, fontSize: 14, color: "#A65F63" },
+  note: {
+    fontFamily: regular,
+    fontSize: 12,
+    color: "#626B65",
+    textAlign: "right",
+  },
+  autoCard: {
+    minHeight: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E8EBE6",
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    direction: "ltr",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  autoTitle: {
+    fontFamily: semi,
+    fontSize: 14,
+    color: "#343D38",
+    textAlign: "right",
+  },
+  weekCard: { paddingTop: 16, paddingHorizontal: 4, gap: 14 },
+  weekTitle: {
+    fontFamily: bold,
+    fontSize: 16,
+    color: "#343D38",
+    textAlign: "right",
+  },
+  daysRow: {
+    flexDirection: "row-reverse",
+    direction: "ltr",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  dayItem: { flex: 1, alignItems: "center", gap: 10 },
+  dayName: {
+    fontFamily: medium,
+    fontSize: 9,
+    color: "#626B65",
+    textAlign: "center",
+  },
+  dayCircle: {
+    width: 29,
+    height: 29,
+    borderRadius: 15,
+    backgroundColor: "#DDE3DE",
+  },
+  selectedDay: { backgroundColor: "#12B886" },
+  weekDescription: {
+    fontFamily: regular,
+    fontSize: 11,
+    color: "#626B65",
+    textAlign: "right",
+    lineHeight: 19,
+  },
+  errorBox: {
+    borderRadius: 12,
+    backgroundColor: "#F8EEEE",
+    padding: 12,
+    flexDirection: "row",
+    direction: "ltr",
+    alignItems: "center",
+    gap: 10,
+  },
+  errorText: {
+    flex: 1,
+    fontFamily: regular,
+    color: "#A65F63",
+    fontSize: 12,
     textAlign: "right",
   },
 });

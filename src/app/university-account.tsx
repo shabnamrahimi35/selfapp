@@ -1,5 +1,18 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import {
+  ArrowRight,
+  CircleAlert,
+  CircleCheck,
+  Eye,
+  EyeOff,
+  Link2,
+  LockKeyhole,
+  Pencil,
+  RefreshCw,
+  Unlink,
+  UserRound,
+} from "lucide-react-native";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -11,6 +24,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -302,104 +316,126 @@ export default function UniversityAccountScreen() {
     );
   };
 
-  return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* هدر صفحه بدون فلش بازگشت */}
+  const goBack = () => {
+    if (loading) return;
+    if (editing) {
+      cancelEdit();
+    } else if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(tabs)/settings");
+    }
+  };
 
+  return (
+    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+      <StatusBar style="dark" />
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg width="100%" height="100%">
+          <Defs>
+            <RadialGradient id="selfTop" cx="0%" cy="7%" rx="78%" ry="42%">
+              <Stop offset="0%" stopColor="#F2FFF6" stopOpacity={1} />
+              <Stop offset="50%" stopColor="#F2FFF6" stopOpacity={1} />
+              <Stop offset="75%" stopColor="#F2FFF6" stopOpacity={0.65} />
+              <Stop offset="100%" stopColor="#F2FFF6" stopOpacity={0} />
+            </RadialGradient>
+            <RadialGradient
+              id="selfBottom"
+              cx="90%"
+              cy="90%"
+              rx="120%"
+              ry="42%"
+            >
+              <Stop offset="0%" stopColor="#F8F2E9" stopOpacity={1} />
+              <Stop offset="50%" stopColor="#F8F2E9" stopOpacity={1} />
+              <Stop offset="75%" stopColor="#F8F2E9" stopOpacity={0.65} />
+              <Stop offset="100%" stopColor="#F8F2E9" stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#selfTop)" />
+          <Rect width="100%" height="100%" fill="url(#selfBottom)" />
+        </Svg>
+      </View>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>اتصال به حساب سلف</Text>
+        <View style={styles.headerButton} />
+        <Text style={styles.headerTitle}>
+          {editing ? "تغییر اطلاعات حساب سلف" : "اتصال به سامانه سلف"}
+        </Text>
+        <TouchableOpacity
+          style={styles.headerButton}
+          onPress={goBack}
+          disabled={loading}
+          accessibilityRole="button"
+          accessibilityLabel="بازگشت"
+        >
+          <ArrowRight size={24} color="#343D38" strokeWidth={2.5} />
+        </TouchableOpacity>
       </View>
 
       <KeyboardAwareScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.content}
-        enableOnAndroid={true}
-        enableAutomaticScroll={true}
+        enableOnAndroid
+        enableAutomaticScroll
         extraScrollHeight={24}
         keyboardDismissMode="none"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* حالت اول: دریافت وضعیت اتصال */}
-
         {checking ? (
           <View style={styles.checkingBox}>
-            <ActivityIndicator size="large" color="#07966c" />
-
+            <ActivityIndicator size="large" color="#12B886" />
             <Text style={styles.checkingText}>در حال بررسی وضعیت حساب...</Text>
           </View>
         ) : statusError ? (
-          /* حالت دوم: خطای دریافت اطلاعات */
-
           <>
             <View style={styles.errorBox}>
               <Text style={styles.errorText}>{statusError}</Text>
-
-              <Ionicons name="alert-circle-outline" size={24} color="#ad1818" />
+              <CircleAlert size={22} color="#A65F63" />
             </View>
-
             <TouchableOpacity
               style={styles.editButton}
               onPress={fetchSelfProfile}
+              accessibilityRole="button"
             >
+              <RefreshCw size={20} color="#087F5B" />
               <Text style={styles.editButtonText}>تلاش مجدد</Text>
-
-              <Ionicons name="refresh-outline" size={24} color="#111111" />
             </TouchableOpacity>
           </>
         ) : connected && !editing ? (
-          /* حالت سوم: حساب سلف متصل است */
-
           <>
-            {/* کادر سبز وضعیت اتصال */}
-
             <View style={styles.connectedBox}>
-              <Ionicons name="checkmark-circle" size={48} color="#07966c" />
-
-              <Text style={styles.connectedText}>حساب سلف متصل است</Text>
+              <View style={styles.statusDetails}>
+                <Text style={styles.connectedText}>حساب سلف متصل است</Text>
+                <Text style={styles.statusSubtext}>
+                  امکان استفاده از رزرو خودکار غذا فراهم است.
+                </Text>
+              </View>
+              <CircleCheck size={30} color="#438A70" strokeWidth={1.8} />
             </View>
-
-            {/* نمایش نام کاربری سلف */}
-
             <View style={styles.accountBox}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.accountLabel}>نام کاربری سلف</Text>
-
+              <View style={styles.statusDetails}>
+                <Text style={styles.accountLabel}>نام کاربری سامانه سلف</Text>
                 <Text style={styles.accountUsername}>{selfUsername}</Text>
               </View>
-
-              <Ionicons name="person-outline" size={32} color="#111111" />
+              <UserRound size={24} color="#438A70" strokeWidth={1.8} />
             </View>
-
-            {/* نمایش خطا */}
-
-            {error !== "" && (
+            {!!error && (
               <View style={styles.errorBox}>
                 <Text style={styles.errorText}>{error}</Text>
-
-                <Ionicons
-                  name="alert-circle-outline"
-                  size={24}
-                  color="#ad1818"
-                />
+                <CircleAlert size={22} color="#A65F63" />
               </View>
             )}
-
-            {/* دکمه تغییر اطلاعات */}
-
             <TouchableOpacity
               style={[styles.editButton, loading && styles.disabledButton]}
               onPress={handleEdit}
               disabled={loading}
               activeOpacity={0.8}
+              accessibilityRole="button"
             >
+              <Pencil size={20} color="#087F5B" strokeWidth={1.8} />
               <Text style={styles.editButtonText}>تغییر اطلاعات حساب</Text>
-
-              <Ionicons name="create-outline" size={25} color="#111111" />
             </TouchableOpacity>
-
-            {/* دکمه قطع اتصال */}
-
             <TouchableOpacity
               style={[
                 styles.disconnectButton,
@@ -408,60 +444,50 @@ export default function UniversityAccountScreen() {
               onPress={confirmDisconnect}
               disabled={loading}
               activeOpacity={0.8}
+              accessibilityRole="button"
             >
               {loading ? (
-                <View style={styles.loadingContent}>
-                  <ActivityIndicator color="#ad1818" />
-
-                  <Text style={styles.disconnectLoadingText}>
-                    در حال قطع اتصال...
-                  </Text>
-                </View>
+                <ActivityIndicator color="#B42332" />
               ) : (
-                <>
-                  <Text style={styles.disconnectText}>قطع اتصال</Text>
-
-                  <Ionicons name="unlink-outline" size={25} color="#ad1818" />
-                </>
+                <Unlink size={20} color="#B42332" strokeWidth={1.8} />
               )}
+              <Text style={styles.disconnectText}>
+                {loading ? "در حال قطع اتصال..." : "قطع اتصال"}
+              </Text>
             </TouchableOpacity>
           </>
         ) : (
-          /* حالت چهارم: فرم اتصال یا ویرایش */
-
           <>
-            {/* توضیحات بالای فرم */}
-
-            <Text style={styles.description}>
-              {editing
-                ? "برای تغییر اطلاعات حساب سلف، نام کاربری و رمز عبور جدید را وارد کنید."
-                : "برای استفاده از امکانات رزرو خودکار غذا، ابتدا حساب کاربری خود در سامانه سلف دانشگاه را به اپلیکیشن متصل کنید."}
-            </Text>
-
-            {/* نمایش پیام خطا */}
-
-            {error !== "" && (
+            {!editing ? (
+              <View style={styles.disconnectedBox}>
+                <View style={styles.statusDetails}>
+                  <Text style={styles.disconnectedText}>
+                    حساب سلف متصل نیست
+                  </Text>
+                  <Text style={styles.statusSubtext}>
+                    بدون اتصال، رزرو خودکار غذا انجام نمی‌شود.
+                  </Text>
+                </View>
+                <Link2 size={26} color="#A65F63" strokeWidth={1.8} />
+              </View>
+            ) : (
+              <Text style={styles.description}>
+                نام کاربری و رمز عبور جدید سامانه سلف را وارد کنید.
+              </Text>
+            )}
+            {!!error && (
               <View style={styles.errorBox}>
                 <Text style={styles.errorText}>{error}</Text>
-
-                <Ionicons
-                  name="alert-circle-outline"
-                  size={24}
-                  color="#ad1818"
-                />
+                <CircleAlert size={22} color="#A65F63" />
               </View>
             )}
-
-            {/* فیلد نام کاربری */}
-
-            <View style={styles.inputBox}>
-              <View style={styles.inputContent}>
-                <Text style={styles.inputLabel}>نام کاربری</Text>
-
+            <View style={styles.formCard}>
+              <Text style={styles.inputLabel}>نام کاربری</Text>
+              <View style={styles.inputBox}>
                 <TextInput
                   style={styles.input}
                   placeholder="نام کاربری سامانه سلف"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor="#858D87"
                   value={username}
                   onChangeText={(text) => {
                     setUsername(text);
@@ -471,37 +497,31 @@ export default function UniversityAccountScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   editable={!loading}
+                  accessibilityLabel="نام کاربری سامانه سلف"
                 />
+                <UserRound size={21} color="#858D87" strokeWidth={1.8} />
               </View>
-
-              <Ionicons name="person-outline" size={28} color="#111111" />
-            </View>
-
-            {/* فیلد رمز عبور */}
-
-            <View style={styles.inputBox}>
-              <TouchableOpacity
-                onPress={() => setShowPassword(!showPassword)}
-                style={styles.eyeButton}
-                disabled={loading}
-                accessibilityLabel={
-                  showPassword ? "مخفی کردن رمز عبور" : "نمایش رمز عبور"
-                }
-              >
-                <Ionicons
-                  name={showPassword ? "eye-outline" : "eye-off-outline"}
-                  size={23}
-                  color="#6b7280"
-                />
-              </TouchableOpacity>
-
-              <View style={styles.inputContent}>
-                <Text style={styles.inputLabel}>رمز عبور</Text>
-
+              <Text style={styles.inputLabel}>رمز عبور</Text>
+              <View style={styles.inputBox}>
+                <TouchableOpacity
+                  onPress={() => setShowPassword(!showPassword)}
+                  style={styles.eyeButton}
+                  disabled={loading}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showPassword ? "مخفی کردن رمز عبور" : "نمایش رمز عبور"
+                  }
+                >
+                  {showPassword ? (
+                    <EyeOff size={21} color="#858D87" />
+                  ) : (
+                    <Eye size={21} color="#858D87" />
+                  )}
+                </TouchableOpacity>
                 <TextInput
                   style={styles.input}
                   placeholder="رمز عبور سامانه سلف"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor="#858D87"
                   value={password}
                   onChangeText={(text) => {
                     setPassword(text);
@@ -511,52 +531,39 @@ export default function UniversityAccountScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   editable={!loading}
+                  accessibilityLabel="رمز عبور سامانه سلف"
                 />
+                <LockKeyhole size={21} color="#858D87" strokeWidth={1.8} />
               </View>
-
-              <Ionicons name="lock-closed-outline" size={28} color="#111111" />
-            </View>
-
-            {/* توضیحات پایین فرم */}
-
-            <Text style={styles.note}>
-              توجه داشته باشید که نام کاربری و رمز عبور وارد شده باید مربوط به
-              سامانه سلف دانشگاه باشد، نه حساب کاربری شما در این اپلیکیشن.
-            </Text>
-
-            {/* دکمه اتصال یا ذخیره تغییرات */}
-
-            <TouchableOpacity
-              style={[styles.connectButton, loading && styles.disabledButton]}
-              onPress={handleConnect}
-              disabled={loading}
-              activeOpacity={0.8}
-            >
-              {loading ? (
-                <View style={styles.loadingContent}>
-                  <ActivityIndicator color="#111111" />
-
-                  <Text style={styles.loadingText}>
-                    در حال بررسی اطلاعات...
+              <Text style={styles.note}>
+                اطلاعات ورود به سامانه سلف دانشگاه را وارد کنید، نه حساب کاربری
+                این اپلیکیشن.
+              </Text>
+              <TouchableOpacity
+                style={[styles.connectButton, loading && styles.disabledButton]}
+                onPress={handleConnect}
+                disabled={loading}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+              >
+                {loading ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.connectButtonText}>
+                    {editing ? "ذخیره تغییرات" : "اتصال به حساب سلف"}
                   </Text>
-                </View>
-              ) : (
-                <Text style={styles.connectButtonText}>
-                  {editing ? "ذخیره تغییرات" : "اتصال به حساب سلف"}
-                </Text>
-              )}
-            </TouchableOpacity>
-
-            {/* دکمه انصراف فقط در حالت ویرایش */}
-
+                )}
+              </TouchableOpacity>
+            </View>
             {editing && (
               <TouchableOpacity
                 style={styles.cancelButton}
                 onPress={cancelEdit}
                 disabled={loading}
                 activeOpacity={0.8}
+                accessibilityRole="button"
               >
-                <Text style={styles.cancelButtonText}>انصراف</Text>
+                <Text style={styles.editButtonText}>انصراف</Text>
               </TouchableOpacity>
             )}
           </>
@@ -566,247 +573,221 @@ export default function UniversityAccountScreen() {
   );
 }
 
-// استایل‌های صفحه
+const regular = "Vazirmatn_400Regular";
+const medium = "Vazirmatn_500Medium";
+const semi = "Vazirmatn_600SemiBold";
+const bold = "Vazirmatn_700Bold";
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#faf7ed",
-  },
-
+  container: { flex: 1, backgroundColor: "#FFFFFF", overflow: "hidden" },
   header: {
-    height: 85,
-    backgroundColor: "#ffffff",
+    height: 64,
+    flexDirection: "row",
+    direction: "ltr",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+  },
+  headerButton: {
+    width: 40,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
   },
-
   headerTitle: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: "#111111",
+    flex: 1,
+    textAlign: "center",
+    fontSize: 18,
+    fontFamily: bold,
+    color: "#343D38",
   },
-
   content: {
     flexGrow: 1,
-    paddingHorizontal: 26,
-    paddingTop: 40,
-    paddingBottom: 35,
+    paddingHorizontal: 16,
+    paddingTop: 36,
+    paddingBottom: 32,
+    gap: 24,
   },
-
-  description: {
-    fontSize: 16,
-    lineHeight: 28,
-    textAlign: "right",
-    color: "#111111",
-    marginBottom: 28,
-  },
-
-  checkingBox: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 50,
-    gap: 18,
-  },
-
-  checkingText: {
-    fontSize: 15,
-    color: "#6b7280",
-  },
-
-  errorBox: {
-    backgroundColor: "#fce7e7",
-    borderRadius: 12,
-    padding: 15,
-    marginBottom: 22,
+  checkingBox: { alignItems: "center", paddingVertical: 48, gap: 12 },
+  checkingText: { fontFamily: regular, fontSize: 12, color: "#626B65" },
+  connectedBox: {
+    backgroundColor: "#E7F0EA",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#DCE8DF",
+    padding: 20,
+    minHeight: 116,
     flexDirection: "row",
+    direction: "ltr",
+    alignItems: "center",
+    gap: 12,
+  },
+  disconnectedBox: {
+    backgroundColor: "#FCEBED",
+    borderRadius: 16,
+    padding: 20,
+    minHeight: 116,
+    flexDirection: "row",
+    direction: "ltr",
+    alignItems: "center",
+    gap: 12,
+  },
+  statusDetails: { flex: 1, gap: 8 },
+  connectedText: {
+    fontFamily: semi,
+    fontSize: 16,
+    color: "#087F5B",
+    textAlign: "right",
+  },
+  disconnectedText: {
+    fontFamily: semi,
+    fontSize: 16,
+    color: "#A65F63",
+    textAlign: "right",
+  },
+  statusSubtext: {
+    fontFamily: regular,
+    fontSize: 12,
+    lineHeight: 20,
+    color: "#626B65",
+    textAlign: "right",
+  },
+  accountBox: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#E8EBE6",
+    padding: 20,
+    minHeight: 100,
+    flexDirection: "row",
+    direction: "ltr",
+    alignItems: "center",
+    gap: 12,
+  },
+  accountLabel: {
+    fontFamily: regular,
+    fontSize: 12,
+    color: "#626B65",
+    textAlign: "right",
+  },
+  accountUsername: {
+    fontFamily: semi,
+    fontSize: 16,
+    color: "#343D38",
+    textAlign: "right",
+    writingDirection: "ltr",
+  },
+  description: {
+    fontFamily: regular,
+    fontSize: 13,
+    lineHeight: 22,
+    color: "#626B65",
+    textAlign: "right",
+  },
+  errorBox: {
+    backgroundColor: "#F8EEEE",
+    borderRadius: 12,
+    padding: 12,
+    flexDirection: "row",
+    direction: "ltr",
     alignItems: "center",
     gap: 10,
   },
-
   errorText: {
     flex: 1,
-    fontSize: 14,
-    color: "#ad1818",
+    fontFamily: regular,
+    fontSize: 12,
+    lineHeight: 20,
+    color: "#A65F63",
     textAlign: "right",
-    lineHeight: 23,
   },
-
-  inputBox: {
-    minHeight: 80,
-    backgroundColor: "#ffffff",
-    borderWidth: 1.5,
-    borderColor: "#d5a51c",
+  formCard: {
+    backgroundColor: "#FFFFFF",
     borderRadius: 16,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    marginBottom: 24,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
+    borderWidth: 1,
+    borderColor: "#E8EBE6",
+    padding: 20,
   },
-
-  inputContent: {
-    flex: 1,
-    justifyContent: "center",
-  },
-
   inputLabel: {
-    fontSize: 16,
-    fontWeight: "600",
+    fontFamily: medium,
+    fontSize: 12,
     textAlign: "right",
-    color: "#111111",
-    marginBottom: 7,
+    color: "#626B65",
+    marginBottom: 8,
   },
-
-  input: {
-    fontSize: 15,
-    color: "#111111",
-    textAlign: "right",
-    padding: 0,
-  },
-
-  eyeButton: {
-    padding: 5,
-  },
-
-  note: {
-    fontSize: 14,
-    lineHeight: 25,
-    color: "#374151",
-    textAlign: "right",
-    marginTop: 5,
-    marginBottom: 32,
-  },
-
-  connectButton: {
-    minHeight: 68,
-    backgroundColor: "#10b981",
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    elevation: 3,
-  },
-
-  connectButtonText: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: "#111111",
-  },
-
-  disabledButton: {
-    opacity: 0.65,
-  },
-
-  loadingContent: {
+  inputBox: {
+    minHeight: 56,
+    borderWidth: 1,
+    borderColor: "#E8EBE6",
+    borderRadius: 12,
     flexDirection: "row",
+    direction: "ltr",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-  },
-
-  loadingText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#111111",
-  },
-
-  connectedBox: {
-    backgroundColor: "#dcfce7",
-    borderRadius: 16,
-    paddingVertical: 28,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
+    paddingHorizontal: 12,
+    gap: 10,
     marginBottom: 24,
   },
-
-  connectedText: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#07966c",
+  input: {
+    flex: 1,
+    minHeight: 54,
+    fontFamily: regular,
+    fontSize: 13,
+    paddingVertical: 0,
+    textAlign: "right",
+    color: "#343D38",
   },
-
-  accountBox: {
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 22,
-    flexDirection: "row",
+  eyeButton: {
+    width: 32,
+    height: 44,
     alignItems: "center",
-    gap: 18,
-    marginBottom: 35,
-    elevation: 3,
+    justifyContent: "center",
   },
-
-  accountLabel: {
-    fontSize: 15,
-    color: "#6b7280",
+  note: {
+    fontFamily: regular,
+    fontSize: 12,
+    lineHeight: 21,
+    color: "#626B65",
     textAlign: "right",
-    marginBottom: 10,
+    marginBottom: 22,
   },
-
-  accountUsername: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#111111",
-    textAlign: "right",
+  connectButton: {
+    backgroundColor: "#12B886",
+    minHeight: 52,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
   },
-
+  connectButtonText: { fontFamily: semi, fontSize: 14, color: "#FFFFFF" },
   editButton: {
-    minHeight: 65,
-    borderWidth: 1.5,
-    borderColor: "#172126",
-    borderRadius: 16,
-    flexDirection: "row",
+    minHeight: 52,
+    borderWidth: 1,
+    borderColor: "#087F5B",
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
-    marginBottom: 18,
+    gap: 10,
   },
-
-  editButtonText: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#111111",
-  },
-
+  editButtonText: { fontFamily: semi, fontSize: 14, color: "#087F5B" },
   disconnectButton: {
-    minHeight: 65,
-    backgroundColor: "#fce7e7",
-    borderWidth: 1.5,
-    borderColor: "#ad1818",
-    borderRadius: 16,
-    flexDirection: "row",
+    minHeight: 52,
+    borderRadius: 24,
+    backgroundColor: "#FDE8E7",
+    flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
+    gap: 10,
   },
-
-  disconnectText: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#ad1818",
-  },
-
-  disconnectLoadingText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#ad1818",
-  },
-
+  disconnectText: { fontFamily: semi, fontSize: 14, color: "#B42332" },
   cancelButton: {
-    minHeight: 65,
-    borderWidth: 1.5,
-    borderColor: "#07966c",
-    borderRadius: 16,
+    minHeight: 52,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#E8EBE6",
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 16,
   },
-
-  cancelButtonText: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#07966c",
-  },
+  disabledButton: { opacity: 0.6 },
 });

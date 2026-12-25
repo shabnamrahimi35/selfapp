@@ -1,4 +1,19 @@
-import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  Circle,
+  CircleDot,
+  CirclePlus,
+  CircleX,
+  Plus,
+  Search,
+  X,
+} from "lucide-react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { useCallback, useEffect, useState } from "react";
 
@@ -7,7 +22,6 @@ import {
   Alert,
   FlatList,
   Modal,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -31,13 +45,14 @@ type Fallback = "any_available" | "skip_and_notify";
 type PriorityMode = "self_first" | "food_first";
 type PickerMode = "priority" | "disliked";
 
-const GREEN = "#07966c";
-
-const GOLD = "#d5a51c";
-
-const BG = "#faf9f5";
+const GREEN = "#087F5B";
+const PRIMARY = "#12B886";
+const GOLD = "#D8C58B";
+const GOLD_TEXT = "#D4B04A";
+const BG = "#FFFFFF";
 
 export default function PreferencesScreen() {
+  const router = useRouter();
   const [foods, setFoods] = useState<Food[]>([]);
 
   const [priorities, setPriorities] = useState<Food[]>([]);
@@ -274,258 +289,225 @@ export default function PreferencesScreen() {
     return matchesSearch && !alreadySelected;
   });
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={GREEN} />
-
-          <Text style={styles.loadingText}>در حال دریافت ترجیحات غذایی...</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <StatusBar style="dark" />
+      <PageBackground />
+      <View style={styles.header}>
         <Text style={styles.title}>ترجیحات غذایی</Text>
-
-        <Text style={styles.subtitle}>
-          هر روز بالاترین اولویتی که در منو باشد رزرو می‌شود
-        </Text>
-
-        <Text style={styles.sectionTitle}>اولویت‌های من</Text>
-
-        {priorities.map((food, index) => (
-          <View key={food.food_id} style={styles.priorityCard}>
-            <TouchableOpacity
-              onPress={() => removePriority(food.food_id)}
-              style={styles.removeButton}
-            >
-              <Ionicons name="close" size={25} color="#111" />
-            </TouchableOpacity>
-
-            <View style={styles.priorityContent}>
-              <Text style={styles.foodName}>{food.name}</Text>
-
-              <View style={styles.numberCircle}>
-                <Text style={styles.numberText}>{index + 1}</Text>
-              </View>
-            </View>
-
-            <View style={styles.moveButtons}>
-              <TouchableOpacity
-                disabled={index === 0}
-                onPress={() => movePriority(index, -1)}
-              >
-                <Ionicons
-                  name="chevron-up"
-                  size={22}
-                  color={index === 0 ? "#ccc" : GOLD}
-                />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                disabled={index === priorities.length - 1}
-                onPress={() => movePriority(index, 1)}
-              >
-                <Ionicons
-                  name="chevron-down"
-                  size={22}
-                  color={index === priorities.length - 1 ? "#ccc" : GOLD}
-                />
-              </TouchableOpacity>
-            </View>
-          </View>
-        ))}
-
         <TouchableOpacity
-          style={styles.addPriority}
-          onPress={() => openPicker("priority")}
+          accessibilityRole="button"
+          accessibilityLabel="بازگشت"
+          style={styles.backButton}
+          onPress={() => router.back()}
         >
-          <Ionicons name="add" size={28} color={GOLD} />
-
-          <Text style={styles.addPriorityText}>افزودن اولویت</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.sectionTitle}>غذاهایی که نمی‌خورم</Text>
-
-        <Text style={styles.sectionSubtitle}>
-          این غذاها هرگز رزرو نخواهند شد
-        </Text>
-
-        <View style={styles.chipsContainer}>
-          {disliked.map((food) => (
-            <TouchableOpacity
-              key={food.food_id}
-              style={styles.chip}
-              onPress={() => removeDisliked(food.food_id)}
-            >
-              <Ionicons name="close" size={17} color="#a52b2b" />
-
-              <Text style={styles.chipText}>{food.name}</Text>
-            </TouchableOpacity>
-          ))}
-
-          <TouchableOpacity
-            style={styles.addChip}
-            onPress={() => openPicker("disliked")}
-          >
-            <Ionicons name="add" size={20} color="#222" />
-
-            <Text style={styles.addChipText}>افزودن</Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={styles.sectionTitle}>اگر هیچ‌کدام در منو نبود</Text>
-
-        <TouchableOpacity
-          style={[
-            styles.option,
-
-            fallback === "any_available" && styles.selectedOption,
-          ]}
-          onPress={() => setFallback("any_available")}
-        >
-          <Text style={styles.optionText}>هر غذای موجود (بجز لیست سیاه)</Text>
-
-          <Ionicons
-            name={
-              fallback === "any_available"
-                ? "radio-button-on"
-                : "radio-button-off"
-            }
-            size={26}
-            color={fallback === "any_available" ? "#16845d" : "#87948e"}
-          />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.option,
-
-            fallback === "skip_and_notify" && styles.selectedOption,
-          ]}
-          onPress={() => setFallback("skip_and_notify")}
-        >
-          <Text style={styles.optionText}>رزرو نشود و اعلان بده</Text>
-
-          <Ionicons
-            name={
-              fallback === "skip_and_notify"
-                ? "radio-button-on"
-                : "radio-button-off"
-            }
-            size={26}
-            color={fallback === "skip_and_notify" ? "#16845d" : "#87948e"}
-          />
-        </TouchableOpacity>
-
-        <Text style={styles.sectionTitle}>اولویت شما برای رزرو</Text>
-
-        <Text style={{ textAlign: "right", marginBottom: 12 }}>
-          وقتی هم غذای دلخواهتان و هم سلف انتخابی‌تان در دسترس باشند، کدام‌یک را
-          در اولویت قرار می‌دهید؟
-        </Text>
-
-        <TouchableOpacity
-          style={[
-            styles.option,
-            priorityMode === "self_first" && styles.selectedOption,
-          ]}
-          onPress={() => setPriorityMode("self_first")}
-        >
-          <View style={styles.optionContent}>
-            <Text style={styles.optionText}>سلف انتخابی من</Text>
-            <Text style={styles.optionDescription}>
-              ترجیح می‌دهم از همان سلفی غذا بگیرم که انتخاب کرده‌ام.
-            </Text>
-          </View>
-
-          <Ionicons
-            name={
-              priorityMode === "self_first"
-                ? "radio-button-on"
-                : "radio-button-off"
-            }
-            size={26}
-            color={priorityMode === "self_first" ? "#16845d" : "#87948e"}
-          />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.option,
-            priorityMode === "food_first" && styles.selectedOption,
-          ]}
-          onPress={() => setPriorityMode("food_first")}
-        >
-          <View style={styles.optionContent}>
-            <Text style={styles.optionText}>غذای موردعلاقه‌ام</Text>
-            <Text style={styles.optionDescription}>
-              اگر غذای دلخواهم در سلف دیگری باشد، ترجیح می‌دهم همان غذا را
-              انتخاب کنم.
-            </Text>
-          </View>
-
-          <Ionicons
-            name={
-              priorityMode === "food_first"
-                ? "radio-button-on"
-                : "radio-button-off"
-            }
-            size={26}
-            color={priorityMode === "food_first" ? "#16845d" : "#87948e"}
-          />
-        </TouchableOpacity>
-      </ScrollView>
-
-      <View style={styles.saveFooter}>
-        <TouchableOpacity
-          style={styles.saveButton}
-          onPress={savePreferences}
-          disabled={saving}
-        >
-          {saving ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.saveButtonText}>ذخیره اولویت‌ها</Text>
-          )}
+          <ArrowRight size={24} color="#343D38" strokeWidth={2} />
         </TouchableOpacity>
       </View>
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color="#12B886" />
+          <Text style={styles.loadingText}>در حال دریافت ترجیحات غذایی...</Text>
+        </View>
+      ) : (
+        <>
+          <ScrollView
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <Text style={styles.intro}>
+              هر روز بالاترین اولویت منو در رزرو غذا لحاظ می‌شود.
+            </Text>
+            <Text style={styles.sectionTitle}>اولویت‌های من</Text>
+
+            {priorities.map((food, index) => (
+              <View key={food.food_id} style={styles.priorityCard}>
+                <View style={styles.numberCircle}>
+                  <Text style={styles.numberText}>
+                    {(index + 1).toLocaleString("fa-IR")}
+                  </Text>
+                </View>
+                <Text style={styles.foodName}>{food.name}</Text>
+                {priorities.length > 1 && (
+                  <View style={styles.moveButtons}>
+                    <TouchableOpacity
+                      style={styles.iconButton}
+                      accessibilityRole="button"
+                      accessibilityLabel={"بالا بردن اولویت " + food.name}
+                      accessibilityState={{ disabled: index === 0 }}
+                      disabled={index === 0}
+                      onPress={() => movePriority(index, -1)}
+                    >
+                      <ChevronUp
+                        size={22}
+                        color={index === 0 ? "#C8CDC9" : GOLD_TEXT}
+                      />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.iconButton}
+                      accessibilityRole="button"
+                      accessibilityLabel={"پایین بردن اولویت " + food.name}
+                      accessibilityState={{
+                        disabled: index === priorities.length - 1,
+                      }}
+                      disabled={index === priorities.length - 1}
+                      onPress={() => movePriority(index, 1)}
+                    >
+                      <ChevronDown
+                        size={22}
+                        color={
+                          index === priorities.length - 1
+                            ? "#C8CDC9"
+                            : GOLD_TEXT
+                        }
+                      />
+                    </TouchableOpacity>
+                  </View>
+                )}
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={"حذف " + food.name}
+                  onPress={() => removePriority(food.food_id)}
+                  style={styles.removeButton}
+                >
+                  <CircleX size={20} color="#858D87" />
+                </TouchableOpacity>
+              </View>
+            ))}
+
+            <TouchableOpacity
+              style={styles.addPriority}
+              accessibilityRole="button"
+              onPress={() => openPicker("priority")}
+            >
+              <View style={styles.numberCircle}>
+                <Text style={styles.numberText}>
+                  {(priorities.length + 1).toLocaleString("fa-IR")}
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.addPriorityText,
+                  { flex: 1, textAlign: "right" },
+                ]}
+              >
+                افزودن اولویت
+              </Text>
+              <CirclePlus size={22} color={GOLD_TEXT} />
+            </TouchableOpacity>
+
+            <Text style={styles.sectionTitle}>غذاهایی که نمی‌خورم</Text>
+            <Text style={styles.sectionSubtitle}>
+              این غذاها هرگز رزرو نخواهند شد.
+            </Text>
+            <View style={styles.chipsContainer}>
+              {disliked.map((food) => (
+                <TouchableOpacity
+                  key={food.food_id}
+                  accessibilityRole="button"
+                  accessibilityLabel={"حذف از غذاهای ممنوع: " + food.name}
+                  style={styles.chip}
+                  hitSlop={{ top: 4, bottom: 4 }}
+                  onPress={() => removeDisliked(food.food_id)}
+                >
+                  <Text style={styles.chipText}>{food.name}</Text>
+                  <X size={14} color="#A65F63" />
+                </TouchableOpacity>
+              ))}
+              <TouchableOpacity
+                style={styles.addChip}
+                hitSlop={{ top: 4, bottom: 4 }}
+                accessibilityRole="button"
+                onPress={() => openPicker("disliked")}
+              >
+                <Plus size={16} color={GOLD_TEXT} />
+                <Text style={styles.addPriorityText}>افزودن</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.sectionTitle}>اگر هیچ‌کدام در منو نبود</Text>
+            <Choice
+              selected={fallback === "any_available"}
+              title="هر غذای موجود (بجز لیست سیاه)"
+              onPress={() => setFallback("any_available")}
+            />
+            <Choice
+              selected={fallback === "skip_and_notify"}
+              title="رزرو نشود و اعلان بده"
+              onPress={() => setFallback("skip_and_notify")}
+            />
+
+            <Text style={styles.sectionTitle}>اولویت شما برای رزرو</Text>
+            <Text style={styles.sectionSubtitle}>
+              وقتی هم غذای دلخواهتان و هم سلف انتخابی‌تان در دسترس باشند،
+              کدام‌یک را در اولویت قرار می‌دهید؟
+            </Text>
+            <Choice
+              selected={priorityMode === "self_first"}
+              title="سلف انتخابی من"
+              description="ترجیح می‌دهم از همان سلفی غذا بگیرم که انتخاب کرده‌ام."
+              onPress={() => setPriorityMode("self_first")}
+            />
+            <Choice
+              selected={priorityMode === "food_first"}
+              title="غذای موردعلاقه‌ام"
+              description="اگر غذای دلخواهم در سلف دیگری باشد، ترجیح می‌دهم همان غذا را انتخاب کنم."
+              onPress={() => setPriorityMode("food_first")}
+            />
+          </ScrollView>
+          <View style={styles.saveFooter}>
+            <TouchableOpacity
+              style={[styles.saveButton, saving && { opacity: 0.6 }]}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: saving, busy: saving }}
+              onPress={savePreferences}
+              disabled={saving}
+            >
+              {saving ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.saveButtonText}>ذخیره اولویت‌ها</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
 
       <Modal
         visible={pickerVisible}
         animationType="slide"
         onRequestClose={() => setPickerVisible(false)}
       >
-        <SafeAreaView style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => setPickerVisible(false)}>
-              <Ionicons name="close-circle-outline" size={35} color="#111" />
-            </TouchableOpacity>
-
+        <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+          <StatusBar style="dark" />
+          <PageBackground />
+          <View style={styles.header}>
             <Text style={styles.modalTitle}>
               {pickerMode === "priority"
-                ? "انتخاب غذا برای هر اولویت"
+                ? "انتخاب غذای دلخواه"
                 : "انتخاب غذای ممنوع"}
             </Text>
+            <TouchableOpacity
+              style={styles.backButton}
+              accessibilityRole="button"
+              accessibilityLabel="بستن فهرست"
+              onPress={() => setPickerVisible(false)}
+            >
+              <X size={24} color="#343D38" />
+            </TouchableOpacity>
           </View>
 
           <View style={styles.searchBox}>
+            <Search size={22} color="#858D87" />
             <TextInput
               style={styles.searchInput}
+              accessibilityLabel="جستجوی غذا"
               placeholder="جستجوی غذا"
-              placeholderTextColor="#67756f"
+              placeholderTextColor="#858D87"
               value={search}
               onChangeText={setSearch}
             />
-
-            <Ionicons name="search" size={26} color="#111" />
           </View>
 
           <FlatList
@@ -543,11 +525,11 @@ export default function PreferencesScreen() {
             renderItem={({ item }) => (
               <TouchableOpacity
                 style={styles.foodItem}
+                accessibilityRole="button"
                 onPress={() => addFood(item)}
               >
-                <Ionicons name="add" size={30} color="#111" />
-
                 <Text style={styles.foodItemText}>{item.name}</Text>
+                <Plus size={22} color={GREEN} />
               </TouchableOpacity>
             )}
           />
@@ -557,436 +539,333 @@ export default function PreferencesScreen() {
   );
 }
 
+function Choice({
+  selected,
+  title,
+  description,
+  onPress,
+}: {
+  selected: boolean;
+  title: string;
+  description?: string;
+  onPress: () => void;
+}) {
+  const Icon = selected ? CircleDot : Circle;
+  return (
+    <TouchableOpacity
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      style={[styles.option, selected && styles.selectedOption]}
+      onPress={onPress}
+    >
+      <Icon
+        size={20}
+        color={selected ? PRIMARY : "#858D87"}
+        strokeWidth={1.8}
+      />
+      <View style={styles.optionContent}>
+        <Text style={styles.optionText}>{title}</Text>
+        {description && (
+          <Text style={styles.optionDescription}>{description}</Text>
+        )}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+function PageBackground() {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <RadialGradient id="foodTop" cx="0%" cy="7%" rx="78%" ry="42%">
+            <Stop offset="0%" stopColor="#F2FFF6" stopOpacity={1} />
+            <Stop offset="50%" stopColor="#F2FFF6" stopOpacity={1} />
+            <Stop offset="75%" stopColor="#F2FFF6" stopOpacity={0.65} />
+            <Stop offset="100%" stopColor="#F2FFF6" stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id="foodBottom" cx="90%" cy="90%" rx="120%" ry="42%">
+            <Stop offset="0%" stopColor="#F8F2E9" stopOpacity={1} />
+            <Stop offset="50%" stopColor="#F8F2E9" stopOpacity={1} />
+            <Stop offset="75%" stopColor="#F8F2E9" stopOpacity={0.65} />
+            <Stop offset="100%" stopColor="#F8F2E9" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#foodTop)" />
+        <Rect width="100%" height="100%" fill="url(#foodBottom)" />
+      </Svg>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-
-    backgroundColor: BG,
+  container: { flex: 1, backgroundColor: BG, overflow: "hidden" },
+  header: {
+    height: 56,
+    marginTop: 8,
+    marginBottom: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    direction: "ltr",
   },
-
-  content: {
-    paddingHorizontal: 22,
-
-    paddingTop: 30,
-
-    paddingBottom: 24,
+  backButton: {
+    position: "absolute",
+    right: 16,
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
-
+  title: {
+    fontSize: 18,
+    fontFamily: "Vazirmatn_700Bold",
+    color: "#343D38",
+    textAlign: "center",
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontFamily: "Vazirmatn_700Bold",
+    color: "#343D38",
+    textAlign: "center",
+    marginHorizontal: 64,
+  },
+  content: { paddingHorizontal: 32, paddingTop: 4, paddingBottom: 24 },
+  intro: {
+    fontSize: 12,
+    fontFamily: "Vazirmatn_400Regular",
+    color: "#858D87",
+    textAlign: "right",
+    lineHeight: 24,
+    marginHorizontal: -8,
+    marginBottom: 8,
+  },
   center: {
     flex: 1,
-
     alignItems: "center",
-
     justifyContent: "center",
-  },
-
-  loadingText: {
-    marginTop: 16,
-
-    color: "#555",
-  },
-
-  title: {
-    fontSize: 28,
-
-    fontWeight: "800",
-
-    textAlign: "center",
-
-    color: "#182126",
-  },
-
-  subtitle: {
-    marginTop: 12,
-
-    marginBottom: 26,
-
-    fontSize: 15,
-
-    color: "#6b7280",
-
-    textAlign: "center",
-  },
-
-  sectionTitle: {
-    fontSize: 20,
-
-    fontWeight: "700",
-
-    textAlign: "right",
-
-    color: "#172126",
-
-    marginTop: 24,
-
-    marginBottom: 15,
-  },
-
-  sectionSubtitle: {
-    textAlign: "right",
-
-    color: "#6b7280",
-
-    marginBottom: 16,
-  },
-
-  priorityCard: {
-    minHeight: 80,
-
-    backgroundColor: "#fff",
-
-    borderRadius: 17,
-
-    marginBottom: 12,
-
-    paddingHorizontal: 15,
-
-    flexDirection: "row",
-
-    alignItems: "center",
-
-    borderWidth: 1,
-
-    borderColor: "#e8e4d9",
-
-    elevation: 2,
-  },
-
-  removeButton: {
-    padding: 8,
-  },
-
-  priorityContent: {
-    flex: 1,
-
-    flexDirection: "row",
-
-    justifyContent: "flex-end",
-
-    alignItems: "center",
-
+    padding: 16,
     gap: 12,
   },
-
-  foodName: {
-    fontSize: 17,
-
-    color: "#171717",
-
-    fontWeight: "600",
-
+  loadingText: {
+    color: "#626B65",
+    fontSize: 12,
+    fontFamily: "Vazirmatn_400Regular",
+    textAlign: "center",
+  },
+  sectionTitle: {
+    fontSize: 14,
+    fontFamily: "Vazirmatn_600SemiBold",
+    color: "#343D38",
     textAlign: "right",
-
-    flexShrink: 1,
-  },
-
-  numberCircle: {
-    width: 37,
-
-    height: 37,
-
-    borderRadius: 19,
-
-    backgroundColor: "#f0cb5b",
-
-    alignItems: "center",
-
-    justifyContent: "center",
-  },
-
-  numberText: {
-    color: "#fff",
-
-    fontSize: 19,
-
-    fontWeight: "800",
-  },
-
-  moveButtons: {
-    marginLeft: 8,
-
-    gap: 5,
-  },
-
-  addPriority: {
-    minHeight: 76,
-
-    borderWidth: 1.5,
-
-    borderStyle: "dashed",
-
-    borderColor: "#d7b94d",
-
-    borderRadius: 17,
-
-    flexDirection: "row",
-
-    alignItems: "center",
-
-    justifyContent: "space-around",
-
-    marginTop: 4,
-
+    marginTop: 24,
     marginBottom: 12,
   },
-
-  addPriorityText: {
-    fontSize: 19,
-
-    color: GOLD,
-
-    fontWeight: "700",
+  sectionSubtitle: {
+    fontSize: 11,
+    fontFamily: "Vazirmatn_400Regular",
+    textAlign: "right",
+    color: "#858D87",
+    lineHeight: 20,
+    marginBottom: 12,
   },
-
-  chipsContainer: {
-    flexDirection: "row-reverse",
-
-    flexWrap: "wrap",
-
-    gap: 10,
-
-    marginBottom: 25,
-  },
-
-  chip: {
-    backgroundColor: "#fce7e7",
-
-    borderRadius: 25,
-
-    paddingHorizontal: 13,
-
-    paddingVertical: 9,
-
-    flexDirection: "row",
-
-    alignItems: "center",
-
-    gap: 7,
-  },
-
-  chipText: {
-    color: "#a52b2b",
-
-    fontWeight: "700",
-
-    fontSize: 15,
-  },
-
-  addChip: {
+  priorityCard: {
+    minHeight: 56,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
     borderWidth: 1,
-
-    borderStyle: "dashed",
-
-    borderRadius: 25,
-
-    paddingHorizontal: 15,
-
-    paddingVertical: 9,
-
-    flexDirection: "row",
-
+    borderColor: "#E8EBE6",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    direction: "ltr",
+    flexDirection: "row-reverse",
     alignItems: "center",
-
+    gap: 6,
+    marginBottom: 10,
+  },
+  numberCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: GOLD,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  numberText: {
+    fontSize: 14,
+    fontFamily: "Vazirmatn_600SemiBold",
+    color: "#FFFFFF",
+  },
+  foodName: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Vazirmatn_600SemiBold",
+    color: "#343D38",
+    textAlign: "right",
+  },
+  moveButtons: { flexDirection: "column", alignItems: "center" },
+  iconButton: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  removeButton: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addPriority: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: GOLD,
+    borderStyle: "dashed",
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    direction: "ltr",
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 8,
+    marginTop: 2,
+  },
+  addPriorityText: {
+    fontSize: 13,
+    fontFamily: "Vazirmatn_600SemiBold",
+    color: GOLD_TEXT,
+  },
+  chipsContainer: {
+    direction: "ltr",
+    flexDirection: "row-reverse",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 4,
+  },
+  chip: {
+    minHeight: 36,
+    maxWidth: "100%",
+    backgroundColor: "#F8EEEE",
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    flexDirection: "row-reverse",
+    alignItems: "center",
     gap: 6,
   },
-
-  addChipText: {
-    fontSize: 15,
-
-    fontWeight: "600",
-  },
-
-  option: {
-    minHeight: 65,
-
-    borderWidth: 1,
-
-    borderColor: "#d4dfda",
-
-    borderRadius: 14,
-
-    paddingHorizontal: 15,
-
-    flexDirection: "row",
-
-    alignItems: "center",
-
-    justifyContent: "flex-end",
-
-    gap: 12,
-
-    marginBottom: 12,
-
-    backgroundColor: "#fff",
-  },
-
-  selectedOption: {
-    borderWidth: 2,
-
-    borderColor: "#16845d",
-
-    backgroundColor: "#f4f8f5",
-  },
-
-  optionText: {
-    fontSize: 15,
-
-    color: "#111",
-
-    fontWeight: "600",
-
-    textAlign: "right",
-
+  chipText: {
+    fontSize: 12,
+    fontFamily: "Vazirmatn_600SemiBold",
+    color: "#A65F63",
     flexShrink: 1,
   },
-
-  optionContent: {
-    flex: 1,
+  addChip: {
+    minHeight: 36,
+    borderWidth: 1,
+    borderColor: GOLD,
+    borderStyle: "dashed",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
   },
-
+  option: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: "#E8EBE6",
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    direction: "ltr",
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 8,
+  },
+  selectedOption: { borderColor: PRIMARY, backgroundColor: "#FFFFFF" },
+  optionContent: { flex: 1 },
+  optionText: {
+    fontSize: 13,
+    fontFamily: "Vazirmatn_600SemiBold",
+    color: "#343D38",
+    textAlign: "right",
+  },
   optionDescription: {
     fontSize: 12,
-    color: "#6b7280",
+    fontFamily: "Vazirmatn_400Regular",
+    color: "#626B65",
     textAlign: "right",
-    marginTop: 5,
-    lineHeight: 19,
+    marginTop: 4,
+    lineHeight: 20,
   },
-
   saveFooter: {
-    backgroundColor: BG,
-    paddingHorizontal: 22,
+    backgroundColor: "transparent",
+    paddingHorizontal: 32,
     paddingTop: 10,
     paddingBottom: 12,
-    borderTopWidth: 1,
-    borderTopColor: "#e8e4d9",
   },
   saveButton: {
-    backgroundColor: GREEN,
-
-    height: 66,
-
-    borderRadius: 17,
-
-    alignItems: "center",
-
+    backgroundColor: PRIMARY,
+    minHeight: 48,
+    borderRadius: 12,
     justifyContent: "center",
+    alignItems: "center",
   },
-
   saveButtonText: {
-    color: "#fff",
-
-    fontSize: 21,
-
-    fontWeight: "800",
+    fontSize: 14,
+    fontFamily: "Vazirmatn_600SemiBold",
+    color: "#FFFFFF",
   },
-
-  modalContainer: {
-    flex: 1,
-
-    backgroundColor: "#fff",
-  },
-
-  modalHeader: {
-    flexDirection: "row",
-
-    justifyContent: "space-between",
-
-    alignItems: "center",
-
-    paddingHorizontal: 24,
-
-    paddingTop: 30,
-
-    paddingBottom: 25,
-  },
-
-  modalTitle: {
-    fontSize: 22,
-
-    fontWeight: "800",
-
-    color: "#172126",
-
-    textAlign: "right",
-
-    flex: 1,
-
-    marginLeft: 15,
-  },
-
   searchBox: {
-    height: 64,
-
-    borderWidth: 1.5,
-
-    borderColor: "#d5e3d9",
-
-    borderRadius: 18,
-
-    marginHorizontal: 22,
-
-    paddingHorizontal: 20,
-
-    flexDirection: "row",
-
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: "#E8EBE6",
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    marginHorizontal: 16,
+    paddingHorizontal: 12,
+    direction: "ltr",
+    flexDirection: "row-reverse",
     alignItems: "center",
+    gap: 8,
   },
-
   searchInput: {
     flex: 1,
-
-    fontSize: 18,
-
+    fontSize: 14,
+    fontFamily: "Vazirmatn_400Regular",
     textAlign: "right",
-
-    color: "#111",
+    color: "#343D38",
   },
-
-  foodList: {
-    paddingHorizontal: 22,
-
-    paddingTop: 30,
-
-    paddingBottom: 50,
-  },
-
+  foodList: { padding: 16, gap: 10, paddingBottom: 24 },
   foodItem: {
-    height: 76,
-
-    backgroundColor: "#f3f8f4",
-
-    borderRadius: 17,
-
-    paddingHorizontal: 22,
-
-    marginBottom: 12,
-
-    flexDirection: "row",
-
+    minHeight: 58,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E8EBE6",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    direction: "ltr",
+    flexDirection: "row-reverse",
     alignItems: "center",
-
-    justifyContent: "space-between",
+    gap: 10,
   },
-
   foodItemText: {
-    fontSize: 19,
-
-    fontWeight: "700",
-
-    color: "#111",
-
+    flex: 1,
+    fontSize: 14,
+    fontFamily: "Vazirmatn_500Medium",
+    color: "#343D38",
     textAlign: "right",
   },
-
   emptyText: {
+    marginTop: 24,
+    fontSize: 12,
+    fontFamily: "Vazirmatn_400Regular",
+    color: "#626B65",
     textAlign: "center",
-
-    color: "#6b7280",
-
-    marginTop: 45,
-
-    fontSize: 16,
-
-    lineHeight: 27,
+    lineHeight: 20,
   },
 });

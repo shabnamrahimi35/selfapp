@@ -1,9 +1,16 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import {
+  Bell,
+  ChevronLeft,
+  Link2,
+  LockKeyhole,
+  LogOut,
+  UserRound,
+} from "lucide-react-native";
 import { useCallback, useState } from "react";
 import {
   Alert,
-  BackHandler,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +18,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { clearLogin, getToken, getUsername } from "../../auth";
 
@@ -23,23 +31,8 @@ export default function SettingsScreen() {
   const [username, setUsername] = useState("");
   const [connected, setConnected] = useState<boolean | null>(null);
 
-  const [showProfile, setShowProfile] = useState(false);
-  useFocusEffect(
-    useCallback(() => {
-      const subscription = BackHandler.addEventListener(
-        "hardwareBackPress",
-        () => {
-          if (showProfile) {
-            setShowProfile(false);
-            return true;
-          }
-
-          return false;
-        },
-      );
-
-      return () => subscription.remove();
-    }, [showProfile]),
+  const [accountPage, setAccountPage] = useState<"info" | "password" | null>(
+    null,
   );
 
   // دریافت اطلاعات واقعی کاربر از بک‌اند
@@ -93,11 +86,6 @@ export default function SettingsScreen() {
     }, [loadUser]),
   );
 
-  // بخش‌هایی که هنوز پیاده‌سازی نشده‌اند
-  const comingSoon = (title: string) => {
-    Alert.alert(title, "این بخش به‌زودی فعال خواهد شد.");
-  };
-
   // خروج از حساب کاربری
   const handleLogout = () => {
     Alert.alert(
@@ -126,11 +114,13 @@ export default function SettingsScreen() {
 
   // نمایش صفحه حساب کاربری
   // بدون حذف نوار پایین برنامه
-  if (showProfile) {
+  if (accountPage) {
     return (
       <UserProfile
+        key={accountPage}
+        mode={accountPage}
         onBack={() => {
-          setShowProfile(false);
+          setAccountPage(null);
           loadUser();
         }}
       />
@@ -139,7 +129,33 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* هدر صفحه */}
+      <StatusBar style="dark" />
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg width="100%" height="100%">
+          <Defs>
+            <RadialGradient id="settingsTop" cx="0%" cy="7%" rx="78%" ry="42%">
+              <Stop offset="0%" stopColor="#F2FFF6" stopOpacity={1} />
+              <Stop offset="50%" stopColor="#F2FFF6" stopOpacity={1} />
+              <Stop offset="75%" stopColor="#F2FFF6" stopOpacity={0.65} />
+              <Stop offset="100%" stopColor="#F2FFF6" stopOpacity={0} />
+            </RadialGradient>
+            <RadialGradient
+              id="settingsBottom"
+              cx="90%"
+              cy="90%"
+              rx="120%"
+              ry="42%"
+            >
+              <Stop offset="0%" stopColor="#F8F2E9" stopOpacity={1} />
+              <Stop offset="50%" stopColor="#F8F2E9" stopOpacity={1} />
+              <Stop offset="75%" stopColor="#F8F2E9" stopOpacity={0.65} />
+              <Stop offset="100%" stopColor="#F8F2E9" stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#settingsTop)" />
+          <Rect width="100%" height="100%" fill="url(#settingsBottom)" />
+        </Svg>
+      </View>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>تنظیمات</Text>
       </View>
@@ -148,226 +164,174 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* حساب کاربری */}
-        <TouchableOpacity
-          style={styles.card}
-          activeOpacity={0.8}
-          onPress={() => setShowProfile(true)}
-        >
-          <Ionicons name="person-circle-outline" size={32} color="#172126" />
-
-          <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>حساب کاربری</Text>
-
-            <Text style={styles.cardSubtitle}>{username || "کاربر"}</Text>
-          </View>
-
-          <Ionicons name="chevron-back" size={22} color="#858585" />
-        </TouchableOpacity>
-
-        {/* اتصال به حساب سلف */}
-        <TouchableOpacity
-          style={styles.card}
-          activeOpacity={0.8}
-          onPress={() => router.push("/university-account")}
-        >
-          <Ionicons name="link-outline" size={32} color="#172126" />
-
-          <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>اتصال به حساب سلف</Text>
-          </View>
-
-          <View
-            style={[
-              styles.statusBadge,
-              connected === true
-                ? styles.connectedBadge
-                : connected === false
-                  ? styles.disconnectedBadge
-                  : styles.unknownBadge,
-            ]}
+        <Text style={styles.sectionTitle}>حساب و دسترسی</Text>
+        <View style={styles.group}>
+          <TouchableOpacity
+            style={[styles.row, styles.divider]}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            onPress={() => setAccountPage("info")}
           >
-            <Text
-              style={[
-                styles.statusText,
-                connected === true
-                  ? styles.connectedText
+            <UserRound size={24} color="#438A70" strokeWidth={2} />
+            <View style={styles.cardDetails}>
+              <Text style={styles.cardTitle}>حساب کاربری</Text>
+              <Text style={styles.cardSubtitle}>
+                {username || "اطلاعات و مشخصات شخصی"}
+              </Text>
+            </View>
+            <ChevronLeft size={22} color="#858D87" strokeWidth={2} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.row, styles.divider]}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            onPress={() => setAccountPage("password")}
+          >
+            <LockKeyhole size={24} color="#438A70" strokeWidth={2} />
+            <View style={styles.cardDetails}>
+              <Text style={styles.cardTitle}>تغییر رمز عبور</Text>
+              <Text style={styles.cardSubtitle}>مدیریت امنیت حساب</Text>
+            </View>
+            <ChevronLeft size={22} color="#858D87" strokeWidth={2} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.row, styles.divider]}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            onPress={() => router.push("/university-account")}
+          >
+            <Link2 size={24} color="#438A70" strokeWidth={2} />
+            <View style={styles.cardDetails}>
+              <Text style={styles.cardTitle}>اتصال به سامانه سلف</Text>
+              <Text
+                style={[
+                  styles.cardSubtitle,
+                  connected === true && styles.connected,
+                  connected === false && styles.disconnected,
+                ]}
+              >
+                {connected === true
+                  ? "حساب سلف متصل است"
                   : connected === false
-                    ? styles.disconnectedText
-                    : styles.unknownText,
-              ]}
-            >
-              {connected === true
-                ? "متصل"
-                : connected === false
-                  ? "متصل نیست"
-                  : "نامشخص"}
-            </Text>
-          </View>
-        </TouchableOpacity>
+                    ? "حساب سلف متصل نیست"
+                    : "مدیریت اتصال حساب دانشگاه"}
+              </Text>
+            </View>
+            <ChevronLeft size={22} color="#858D87" strokeWidth={2} />
+          </TouchableOpacity>
 
-        {/* اعلان‌ها */}
-        <TouchableOpacity
-          style={styles.card}
-          activeOpacity={0.8}
-          onPress={() => router.push("/notifications")}
-        >
-          <Ionicons name="notifications-outline" size={32} color="#172126" />
+          <TouchableOpacity
+            style={styles.row}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            onPress={() => router.push("/(tabs)/notifications")}
+          >
+            <Bell size={24} color="#438A70" strokeWidth={2} />
+            <View style={styles.cardDetails}>
+              <Text style={styles.cardTitle}>اعلان‌ها</Text>
+              <Text style={styles.cardSubtitle}>مشاهده و مدیریت اعلان‌ها</Text>
+            </View>
+            <ChevronLeft size={22} color="#858D87" strokeWidth={2} />
+          </TouchableOpacity>
+        </View>
 
-          <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>اعلان‌ها</Text>
-          </View>
-
-          <Ionicons name="chevron-back" size={22} color="#858585" />
-        </TouchableOpacity>
-
-        {/* خروج از حساب */}
-        <TouchableOpacity
-          style={styles.logoutButton}
-          activeOpacity={0.8}
-          onPress={handleLogout}
-        >
-          <Ionicons name="log-out-outline" size={27} color="#ad1818" />
-
-          <Text style={styles.logoutText}>خروج از حساب</Text>
-        </TouchableOpacity>
+        <View style={styles.logoutArea}>
+          <TouchableOpacity
+            style={styles.logoutButton}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            onPress={handleLogout}
+          >
+            <LogOut size={20} strokeWidth={2} color="#B42332" />
+            <Text style={styles.logoutText}>خروج از حساب</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#faf7ed",
-  },
-
+  container: { flex: 1, backgroundColor: "#FFFFFF", overflow: "hidden" },
   header: {
-    height: 85,
-    backgroundColor: "#ffffff",
+    height: 56,
+    marginTop: 8,
+    marginBottom: 8,
     alignItems: "center",
     justifyContent: "center",
   },
-
   headerTitle: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: "#172126",
+    fontSize: 18,
+    fontFamily: "Vazirmatn_700Bold",
+    color: "#343D38",
+    textAlign: "center",
   },
-
   content: {
     flexGrow: 1,
-    paddingHorizontal: 26,
-    paddingTop: 48,
-    paddingBottom: 35,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 24,
   },
-
-  card: {
-    minHeight: 105,
-    backgroundColor: "#ffffff",
+  sectionTitle: {
+    fontSize: 14,
+    fontFamily: "Vazirmatn_600SemiBold",
+    color: "#626B65",
+    textAlign: "right",
+    marginTop: 12,
+    marginBottom: 10,
+  },
+  group: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E8EBE6",
     borderRadius: 16,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    marginBottom: 14,
-
+    paddingHorizontal: 16,
+    overflow: "hidden",
+    marginBottom: 6,
+  },
+  row: {
+    minHeight: 64,
+    direction: "ltr",
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 14,
-
-    borderWidth: 1,
-    borderColor: "#eeeeee",
-
-    elevation: 3,
-    shadowColor: "#000000",
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 2,
   },
-
-  cardDetails: {
-    flex: 1,
-    alignItems: "flex-end",
-    justifyContent: "center",
-    gap: 7,
-  },
-
+  divider: { borderBottomWidth: 1, borderBottomColor: "#E8EBE6" },
+  cardDetails: { flex: 1, justifyContent: "center", gap: 4 },
   cardTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#172126",
+    fontSize: 14,
+    fontFamily: "Vazirmatn_600SemiBold",
+    color: "#343D38",
     textAlign: "right",
   },
-
   cardSubtitle: {
-    fontSize: 13,
-    color: "#858585",
+    fontSize: 12,
+    fontFamily: "Vazirmatn_400Regular",
+    color: "#858D87",
     textAlign: "right",
   },
-
-  statusBadge: {
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  connectedBadge: {
-    backgroundColor: "#dcfce7",
-  },
-
-  disconnectedBadge: {
-    backgroundColor: "#fce7e7",
-  },
-
-  unknownBadge: {
-    backgroundColor: "#eeeeee",
-  },
-
-  statusText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
-
-  connectedText: {
-    color: "#07966c",
-  },
-
-  disconnectedText: {
-    color: "#ad1818",
-  },
-
-  unknownText: {
-    color: "#777777",
-  },
-
+  connected: { color: "#087F5B" },
+  disconnected: { color: "#A65F63" },
+  logoutArea: { marginTop: "auto", paddingTop: 24 },
   logoutButton: {
-    minHeight: 68,
-    backgroundColor: "#fce7e7",
-    borderRadius: 16,
-    marginTop: 24,
-
+    minHeight: 48,
+    borderRadius: 24,
+    backgroundColor: "#FDE8E7",
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    direction: "ltr",
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "center",
     gap: 12,
-
-    elevation: 2,
-    shadowColor: "#000000",
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
   },
-
   logoutText: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#ad1818",
+    fontSize: 14,
+    fontFamily: "Vazirmatn_600SemiBold",
+    color: "#B42332",
   },
 });
