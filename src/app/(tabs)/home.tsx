@@ -11,6 +11,7 @@ import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  DeviceEventEmitter,
   ScrollView,
   StyleSheet,
   Switch,
@@ -325,10 +326,23 @@ export default function HomeScreen() {
         }
       };
 
+      const subscription = DeviceEventEmitter.addListener(
+        "selfapp:unread",
+        async (event: { username: string; count: number }) => {
+          try {
+            const user = await getUsername();
+            if (active && user === event.username)
+              setUnreadCount(Math.max(0, event.count));
+          } catch {
+            /* وضعیت قبلی حفظ می‌شود. */
+          }
+        },
+      );
       fetchUnreadCount();
 
       return () => {
         active = false;
+        subscription.remove();
       };
     }, []),
   );
@@ -454,10 +468,12 @@ export default function HomeScreen() {
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width="100%" height="100%">
           <Defs>
-            <RadialGradient id="homeTop" cx="0%" cy="7%" rx="78%" ry="42%">
+            <RadialGradient id="homeTop" cx="0%" cy="7%" rx="86%" ry="46%">
               <Stop offset="0%" stopColor="#F2FFF6" stopOpacity={1} />
-              <Stop offset="50%" stopColor="#F2FFF6" stopOpacity={1} />
-              <Stop offset="75%" stopColor="#F2FFF6" stopOpacity={0.65} />
+              <Stop offset="24%" stopColor="#F2FFF6" stopOpacity={0.96} />
+              <Stop offset="48%" stopColor="#F2FFF6" stopOpacity={0.72} />
+              <Stop offset="72%" stopColor="#F2FFF6" stopOpacity={0.35} />
+              <Stop offset="90%" stopColor="#F2FFF6" stopOpacity={0.08} />
               <Stop offset="100%" stopColor="#F2FFF6" stopOpacity={0} />
             </RadialGradient>
             <RadialGradient
@@ -465,11 +481,13 @@ export default function HomeScreen() {
               cx="90%"
               cy="90%"
               rx="120%"
-              ry="42%"
+              ry="46%"
             >
               <Stop offset="0%" stopColor="#F8F2E9" stopOpacity={1} />
-              <Stop offset="50%" stopColor="#F8F2E9" stopOpacity={1} />
-              <Stop offset="75%" stopColor="#F8F2E9" stopOpacity={0.65} />
+              <Stop offset="24%" stopColor="#F8F2E9" stopOpacity={0.96} />
+              <Stop offset="48%" stopColor="#F8F2E9" stopOpacity={0.74} />
+              <Stop offset="72%" stopColor="#F8F2E9" stopOpacity={0.36} />
+              <Stop offset="90%" stopColor="#F8F2E9" stopOpacity={0.08} />
               <Stop offset="100%" stopColor="#F8F2E9" stopOpacity={0} />
             </RadialGradient>
           </Defs>
